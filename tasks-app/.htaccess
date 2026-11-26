@@ -24,3 +24,9 @@
 <FilesMatch "(-before-|^htaccess-before-).*\.(html|txt|json)$">
     Require all denied
 </FilesMatch>
+
+# ── דף הנחיתה: tachlesapps.com/v → v.html (נוסף 26-11-2026) ──
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^v/?$ /v.html [L]
+</IfModule>
