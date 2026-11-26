@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>תכל׳ס — משימות בדיבור</title>
+<meta name="description" content="אומרים ״תזכיר לי לקנות חלב מחר בשש״ וזה נרשם לבד, עם התאריך והשעה. חינם, בעברית, בלי להקליד.">
+<link rel="canonical" href="https://tachlesapps.com/v">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="תכל׳ס">
+<meta property="og:locale" content="he_IL">
+<meta property="og:url" content="https://tachlesapps.com/v">
+<meta property="og:title" content="תכל׳ס — משימות בדיבור">
+<meta property="og:description" content="אומרים ״תזכיר לי לקנות חלב מחר בשש״ וזה נרשם לבד. חינם, בעברית.">
+<meta property="og:image" content="https://tachlesapps.com/v-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="תכל׳ס — משימות בדיבור">
+<meta name="twitter:description" content="אומרים ״תזכיר לי לקנות חלב מחר בשש״ וזה נרשם לבד. חינם, בעברית.">
+<meta name="twitter:image" content="https://tachlesapps.com/v-og.png">
+<meta name="theme-color" content="#1E1B4B">
+<link rel="icon" href="/icon-v3-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
+<style>
+  :root{
+    --navy:#1E1B4B; --coral:#FF5A5F; --lime:#FFD166; --bg:#F6F4FF; --card:#FFFFFF;
+    --ink:#1A1A2E; --muted:#5F5C85; --line:#E6E3F7; --soft:#EFECFF; --onNavy:#EFEDFF;
+    --f:'Rubik',system-ui,-apple-system,'Segoe UI',sans-serif;
+    color-scheme: light;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--f);direction:rtl;overflow-x:hidden;
+    -webkit-text-size-adjust:100%}
+  img,video{max-width:100%}
+  .wrap{max-width:540px;margin-inline:auto}
+  .gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+  .hero{position:relative;background:var(--navy);color:var(--onNavy);overflow:hidden;
+    padding-top:calc(env(safe-area-inset-top,0px) + 30px);padding-bottom:70px}
+  .hero::after{content:"";position:absolute;inset:auto -10% -42px -10%;height:84px;background:var(--bg);border-radius:50% 50% 0 0}
+  .hero .wrap{position:relative;z-index:1}
+  .mark{font-size:16px;font-weight:900;letter-spacing:-.2px;opacity:.8}
+  h1{font-size:clamp(36px,10vw,50px);font-weight:900;line-height:1.02;letter-spacing:-1.8px;margin:12px 0 0;text-wrap:balance}
+  h1 em{font-style:normal;color:var(--coral)}
+  .sub{margin:13px 0 0;max-width:26ch;font-size:17px;line-height:1.5;opacity:.82}
+  .bubble{display:inline-flex;align-items:center;gap:9px;background:var(--card);color:var(--ink);
+    border-radius:16px 16px 16px 5px;padding:11px 14px;font-size:16px;font-weight:500;margin-top:22px;
+    transform:rotate(-1.4deg);box-shadow:0 8px 22px rgba(0,0,0,.18)}
+  .bubble .m{flex:none;width:28px;height:28px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-size:14px}
+  .res{display:flex;align-items:center;gap:10px;background:var(--card);color:var(--ink);border-radius:14px;
+    padding:11px 13px;margin-top:9px;transform:rotate(.9deg);box-shadow:0 8px 22px rgba(0,0,0,.14);max-width:330px}
+  .res .bx{flex:none;width:20px;height:20px;border:3px solid var(--coral);border-radius:6px}
+  .res b{font-size:16px;font-weight:700}
+  .res .chip{margin-inline-start:auto;background:var(--lime);color:#4A3B00;font-size:13px;font-weight:700;border-radius:99px;padding:4px 10px;white-space:nowrap}
+
+  video{display:block;width:100%;max-width:330px;margin:0 auto;border-radius:22px;background:#15132F;
+    border:5px solid var(--navy);box-shadow:0 18px 40px rgba(30,27,75,.22)}
+  .cta{display:block;margin:22px auto 0;max-width:420px;background:var(--coral);color:#fff;text-decoration:none;
+    text-align:center;font-size:20px;font-weight:900;border-radius:18px;padding:18px;letter-spacing:-.3px;
+    box-shadow:0 10px 0 #C9383D;-webkit-tap-highlight-color:transparent}
+  .cta:active{transform:translateY(4px);box-shadow:0 6px 0 #C9383D}
+  .cta:focus-visible{outline:3px solid var(--navy);outline-offset:4px}
+  .free{text-align:center;color:var(--muted);font-size:13.5px;margin:12px 0 0}
+
+  .why{margin-top:34px;display:grid;gap:12px}
+  .row{display:flex;gap:13px;align-items:flex-start;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:15px}
+  .row:nth-child(2){margin-inline-start:18px}
+  .ic{flex:none;width:40px;height:40px;border-radius:13px;background:var(--soft);display:grid;place-items:center;font-size:20px}
+  .row h3{margin:0;font-size:16.5px;font-weight:900;letter-spacing:-.3px}
+  .row p{margin:4px 0 0;font-size:14.5px;line-height:1.5;color:var(--muted)}
+
+  .qr{margin-top:26px;display:flex;gap:14px;align-items:center;background:var(--soft);border-radius:18px;padding:15px}
+  .qr img{width:92px;height:92px;flex:none;border-radius:10px;background:#fff;padding:5px}
+  .qr div{min-width:0;font-size:14px;line-height:1.5;color:var(--muted)}
+  .qr b{display:block;color:var(--ink);font-size:15.5px;font-weight:900;margin-bottom:3px}
+
+  footer{margin-top:30px;padding-block:20px calc(env(safe-area-inset-bottom,0px) + 28px);
+    text-align:center;color:var(--muted);font-size:13px;border-top:2px solid var(--line)}
+  footer a{color:var(--muted)}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap gut">
+      <div class="mark">תכל׳ס</div>
+      <h1>אומרים.<br><em>וזה נרשם.</em></h1>
+      <p class="sub">משימות ורשימות בעברית — בלי להקליד מילה.</p>
+      <div class="bubble"><span class="m" aria-hidden="true">🎙</span><span>״תזכיר לי לקנות חלב מחר בשש״</span></div>
+      <div class="res"><span class="bx" aria-hidden="true"></span><b>לקנות חלב</b><span class="chip">מחר 18:00</span></div>
+    </div>
+  </header>
+
+  <main class="wrap gut">
+    <video src="v-promo.mp4" autoplay muted loop playsinline controls preload="metadata" poster=""></video>
+    <p class="free">הסרטון מתנגן מושתק — אפשר להפעיל קול</p>
+
+    <a class="cta" id="cta" href="/?i=1">התקנה לטלפון — חינם</a>
+    <p class="free">בלי פרסומות · בלי כרטיס אשראי · עובד גם בלי אינטרנט</p>
+
+    <div class="why">
+      <div class="row">
+        <div class="ic" aria-hidden="true">🗣</div>
+        <div><h3>מבין עברית מדוברת</h3><p>״מחר בעשר״, ״כל יום ראשון״, ״מ-22 עד 30 בדצמבר״ — התאריך והשעה נכנסים לבד.</p></div>
+      </div>
+      <div class="row">
+        <div class="ic" aria-hidden="true">🔔</div>
+        <div><h3>תזכורת שבאמת מגיעה</h3><p>התראה לטלפון בזמן, גם כשהאפליקציה סגורה.</p></div>
+      </div>
+      <div class="row">
+        <div class="ic" aria-hidden="true">👥</div>
+        <div><h3>רשימה משותפת</h3><p>קניות עם הבית, משימות עם העובדים — כולם רואים את אותו הדבר.</p></div>
+      </div>
+    </div>
+
+    <div class="qr">
+      <img src="v-qr.png" alt="ברקוד להתקנת תכל׳ס" width="92" height="92">
+      <div><b>פותח במחשב?</b>סרקו את הברקוד עם המצלמה של הטלפון וההתקנה תיפתח שם.</div>
+    </div>
+
+    <footer><a href="/">tachlesapps.com</a></footer>
+  </main>
+
+<script>
+  // מעבירים הלאה מאיפה הגיעו (?s=wa, ?s=fb) כדי שאפשר יהיה לדעת מה עבד
+  (function(){
+    try{
+      var s=new URLSearchParams(location.search).get('s');
+      if(s && /^[a-z0-9_-]{1,16}$/i.test(s)){
+        var a=document.getElementById('cta');
+        a.href='/?i=1&s='+encodeURIComponent(s);
+      }
+    }catch(e){}
+  })();
+</script>
+</body>
+</html>
