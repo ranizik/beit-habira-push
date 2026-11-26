@@ -1574,18 +1574,32 @@ function tryFirstTask(){
   setTimeout(close,1500);
 }
 let micStarting=false;
+// מכשיר שבו ההקלטה נכשלה פעם אחת - עובר לצמיתות להכתבה של המקלדת, בלי שגיאות חוזרות
+function micKbdMode(){ try{ return localStorage.getItem('tk_mic_kbd')==='1'; }catch(e){ return false; } }
+function micKbdSet(){ try{ localStorage.setItem('tk_mic_kbd','1'); }catch(e){} }
+function micKbdClear(){ try{ localStorage.removeItem('tk_mic_kbd'); }catch(e){} showToast('נחזור לנסות הקלטה רגילה'); }
+// ההכתבה של אפל: פותחים את שדה הטקסט ומכוונים למיקרופון שבמקלדת
+function micKeyboard(){
+  const f=document.getElementById('f-name'); if(!f) return;
+  f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){}
+  const st=document.getElementById('mic-status');
+  if(st) st.innerHTML='הקש על <b>🎤 שבמקלדת</b> ודבר — המשימה תיקלט עם התאריך והשעה. <a href="#" onclick="micKbdClear();return false" style="color:#5B5B76;font-size:12px">נסה שוב הקלטה רגילה</a>';
+  let b=document.getElementById('tk-kbd-hint');
+  if(!b){ b=document.createElement('div'); b.id='tk-kbd-hint'; document.body.appendChild(b); }
+  b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:120px;z-index:9998;background:#1E1B4B;color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:92vw;text-align:center;font-family:inherit';
+  b.textContent='הקש על 🎤 שבמקלדת ודבר';
+  setTimeout(()=>{ b.remove(); },4000);
+}
 // באייפון recognition.start() יכול להיכשל בשקט - בעיקר כשהאפליקציה נפתחת ממסך הבית.
 // בלי זה הכפתור פשוט לא מגיב והמשתמש חושב שהאפליקציה שבורה.
 function micStartFailed(why){
   micStarting=false; stopMic();
-  const st=document.getElementById('mic-status');
-  if(IS_IOS){
-    if(st) st.innerHTML='ההקלטה לא נפתחה. <a href="#" onclick="micIosHelp();return false" style="color:#FF5A5F;font-weight:700">מה עושים?</a>';
-    micIosHelp();
-  } else {
+  try{ micSaveRaw('[ההקלטה נכשלה: '+why+(isStandalone()?' · ממסך הבית':' · בדפדפן')+']'); }catch(e){}
+  if(IS_IOS){ micKbdSet(); micIosHelp(); micKeyboard(); }
+  else {
+    const st=document.getElementById('mic-status');
     if(st) st.textContent='לא הצלחתי להפעיל את המיקרופון. נסה שוב, ובדוק את הרשאת המיקרופון בדפדפן.';
   }
-  try{ console.warn('mic start failed:', why); }catch(e){}
 }
 function micIosHelp(){
   const inApp=isStandalone();
@@ -1603,8 +1617,9 @@ function micIosHelp(){
   document.body.appendChild(ov); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
 }
 function toggleMic(){
+  if(micKbdMode()){ micKeyboard(); return; }
   if(!recognition) setupMic();
-  if(!recognition) return;
+  if(!recognition){ if(IS_IOS){ micKbdSet(); micKeyboard(); } return; }
   if(isRecording){ try{ recognition.stop(); }catch(e){} return; }
   micStarting=true;
   try{ recognition.start(); }
