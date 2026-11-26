@@ -1508,7 +1508,7 @@ function setupMic() {
   recognition=new SR();
   recognition.lang=(LANGS[curLang]||LANGS.he).sr; recognition.continuous=true; recognition.interimResults=true; // נעצר רק אחרי שקט ממושך (למטה)
   recognition.onstart=()=>{
-    isRecording=true; micGotFinal=false; micLastInterim=''; micErr=false; pendingRep=''; pendingDate2=''; pendingDate2For='';
+    isRecording=true; micStarting=false; micGotFinal=false; micLastInterim=''; micErr=false; pendingRep=''; pendingDate2=''; pendingDate2For='';
     clearTimeout(micSilence); clearTimeout(micMax);
     micMax=setTimeout(()=>{ if(isRecording) recognition.stop(); }, 15000); // הגנה: עד 15 שניות הקלטה
     document.getElementById('mic-btn').classList.add('recording');
@@ -1529,7 +1529,12 @@ function setupMic() {
     micLastInterim=full;
     document.getElementById('mic-status').textContent='מזהה: '+micLastInterim+'...';
   };
-  recognition.onerror=(e)=>{ if(e.error==='aborted'||e.error==='no-speech') return; micErr=true;stopMic();document.getElementById('mic-status').textContent=e.error==='not-allowed'?'לא אושרה גישה למיקרופון':'שגיאה: '+e.error;};
+  recognition.onerror=(e)=>{
+    if(e.error==='aborted'||e.error==='no-speech') return;
+    micErr=true; micStarting=false; stopMic();
+    if(e.error==='service-not-allowed'||e.error==='language-not-supported'||(IS_IOS&&e.error==='network')){ micStartFailed(e.error); return; }
+    document.getElementById('mic-status').textContent = e.error==='not-allowed' ? 'לא אושרה גישה למיקרופון' : 'שגיאה: '+e.error;
+  };
   recognition.onend=()=>{
     clearTimeout(micSilence); clearTimeout(micMax);
     // בחלק מהטלפונים (במיוחד אייפון) לא מגיעה תוצאה "סופית" - משתמשים בתוצאה האחרונה
@@ -1568,7 +1573,44 @@ function tryFirstTask(){
   const close=()=>{ if(typeof isRecording!=='undefined' && isRecording) return setTimeout(close,500); b.remove(); };
   setTimeout(close,1500);
 }
-function toggleMic(){if(!recognition)setupMic();if(!recognition)return;isRecording?recognition.stop():recognition.start();}
+let micStarting=false;
+// באייפון recognition.start() יכול להיכשל בשקט - בעיקר כשהאפליקציה נפתחת ממסך הבית.
+// בלי זה הכפתור פשוט לא מגיב והמשתמש חושב שהאפליקציה שבורה.
+function micStartFailed(why){
+  micStarting=false; stopMic();
+  const st=document.getElementById('mic-status');
+  if(IS_IOS){
+    if(st) st.innerHTML='ההקלטה לא נפתחה. <a href="#" onclick="micIosHelp();return false" style="color:#FF5A5F;font-weight:700">מה עושים?</a>';
+    micIosHelp();
+  } else {
+    if(st) st.textContent='לא הצלחתי להפעיל את המיקרופון. נסה שוב, ובדוק את הרשאת המיקרופון בדפדפן.';
+  }
+  try{ console.warn('mic start failed:', why); }catch(e){}
+}
+function micIosHelp(){
+  const inApp=isStandalone();
+  document.getElementById('edit-modal')?.remove();
+  const ov=document.createElement('div'); ov.className='modal-overlay'; ov.id='edit-modal';
+  ov.innerHTML='<div class="modal" style="max-width:420px"><h3>🎤 ההקלטה לא נפתחה</h3>'
+    +'<div style="line-height:1.65;font-size:14.5px">'
+    +(inApp? '<p style="margin:0 0 10px">באייפון, הקלטה בדיבור לא תמיד עובדת כשפותחים את תכל׳ס מהאייקון שבמסך הבית. זו מגבלה של אפל, לא תקלה אצלך.</p>'
+           : '<p style="margin:0 0 10px">הדפדפן לא הצליח לפתוח את המיקרופון.</p>')
+    +'<p style="margin:0 0 10px"><b>הדרך הכי פשוטה:</b> להקיש על שדה הטקסט של המשימה, ואז על <b>המיקרופון שבמקלדת</b> של האייפון. ההכתבה עובדת בדיוק אותו דבר, והמשימה תיקלט רגיל.</p>'
+    +(inApp? '<p style="margin:0 0 10px"><b>אפשרות שנייה:</b> לפתוח את <a href="'+APP_URL+'" target="_blank" rel="noopener" style="color:#FF5A5F;font-weight:700">תכל׳ס בספארי</a> ולהקליט משם.</p>' : '')
+    +'<p style="margin:10px 0 0;color:#5B5B76;font-size:13px">כדאי לוודא שההכתבה מופעלת: הגדרות ← כללי ← מקלדת ← הפעל הכתבה.</p>'
+    +'</div>'
+    +'<div class="modal-btns" style="margin-top:14px"><button class="btn-save" onclick="document.getElementById(\'edit-modal\').remove();document.getElementById(\'f-name\').focus()">הבנתי, אקליד</button></div></div>';
+  document.body.appendChild(ov); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+}
+function toggleMic(){
+  if(!recognition) setupMic();
+  if(!recognition) return;
+  if(isRecording){ try{ recognition.stop(); }catch(e){} return; }
+  micStarting=true;
+  try{ recognition.start(); }
+  catch(e){ micStartFailed(e&&e.message); return; }
+  setTimeout(()=>{ if(micStarting && !isRecording) micStartFailed('no onstart'); }, 1800);
+}
 function stopMic(){isRecording=false;document.getElementById('mic-btn').classList.remove('recording');document.getElementById('mic-icon').className='ti ti-microphone';}
 setupMic();
 
@@ -3375,7 +3417,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-11-19p';
+const APP_VERSION='2026-11-26a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
