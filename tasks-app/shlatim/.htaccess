@@ -1,0 +1,31 @@
+# עורך שלטים — beit-habira.com/tasks/shlatim/
+# הוסטינגר לא מכיר חלק מהסיומות האלה, ובלי הצהרה מפורשת הדפדפן מוריד
+# את הקובץ במקום להציג אותו (כותרת nosniff בתיקיית האב חוסמת ניחוש סוג).
+
+DirectoryIndex index.html
+
+<IfModule mod_mime.c>
+    AddType text/html                .html
+    AddType application/manifest+json .webmanifest
+    AddType application/javascript   .js
+    AddType image/png                .png
+</IfModule>
+
+<IfModule mod_headers.c>
+    # קליפה תמיד טרייה, כדי שעדכון יגיע לטלפונים בפתיחה הבאה
+    <FilesMatch "(index\.html|sw\.js|manifest\.webmanifest)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires 0
+    </FilesMatch>
+
+    # ה-service worker שולט רק בתיקייה הזו
+    <Files "sw.js">
+        Header set Service-Worker-Allowed "/tasks/shlatim/"
+    </Files>
+
+    # האייקונים לא משתנים — שנה במטמון
+    <FilesMatch "\.(png|ico)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
