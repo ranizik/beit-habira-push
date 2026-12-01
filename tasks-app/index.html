@@ -316,6 +316,7 @@ body{font-family:'Rubik',system-ui,Arial,sans-serif;background:var(--bg);color:v
     <button class="notif-status" id="inst-btn" onclick="hdrGo(()=>installHint(true))">📲 התקנה לטלפון</button>
     <button class="notif-status" id="qr-btn" onclick="hdrGo(showQr)">📱 ברקוד להורדה</button>
     <button class="notif-status" id="help-btn" onclick="hdrGo(showHelp)">❓ עזרה – איך משתמשים</button>
+    <button class="notif-status" id="doctor-btn" onclick="hdrGo(showDoctor)">🩺 משהו לא עובד?</button>
     <button class="notif-status" id="stats-btn" onclick="hdrGo(showStats)" style="display:none">📊 ניהול</button>
     <button class="notif-status" id="logout-btn" onclick="hdrGo(logout)" style="display:none">⏻ התנתק</button>
   </div>
@@ -1332,6 +1333,120 @@ const HELP_CONTENT={he:[
 ]};
 const HELP_UI={he:{title:'❓ מרכז עזרה',sub:'בחר נושא או חפש:',search:'🔍 חיפוש בעזרה…',none:'לא נמצא. נסה מילה אחרת, או פנה לתמיכה.',support:'💬 צריך עזרה? כתוב לנו בוואטסאפ',supportMsg:'היי, יש לי שאלה על תכל׳ס:',ok:'הבנתי'}};
 const helpLang=()=>(typeof curLang!=='undefined'&&HELP_CONTENT[curLang])?curLang:'he';
+// ── "משהו לא עובד?" — בדיקה עצמית על המכשיר ──
+// רוב התקלות שמגיעות לתמיכה הן דברים שאפשר לזהות כאן: התראות כבויות, מיקרופון
+// שלא נפתח באייפון, יומן שמחובר בלי המתג, או פשוט רשימה אחרת. כל שורה מסבירה
+// מה המצב, ואיפה שאפשר — מתקנת בלחיצה.
+function dkRow(state, title, detail, fixLabel, fixFn){
+  const c = state==='ok' ? '#17803D' : state==='warn' ? '#B45309' : '#C32A2F';
+  const bg= state==='ok' ? '#EDF8F0' : state==='warn' ? '#FFF6E8' : '#FDEDED';
+  const ic= state==='ok' ? '✓' : state==='warn' ? '!' : '✕';
+  return '<div style="display:flex;gap:10px;align-items:flex-start;background:'+bg+';border-radius:12px;padding:10px 12px;margin-bottom:7px">'
+    +'<span style="flex:none;width:22px;height:22px;border-radius:50%;background:'+c+';color:#fff;display:grid;place-items:center;font-size:13px;font-weight:900">'+ic+'</span>'
+    +'<div style="min-width:0;flex:1">'
+      +'<div style="font-size:14.5px;font-weight:700;color:#1E1B4B">'+title+'</div>'
+      +(detail?'<div style="font-size:13px;color:#5B5B76;line-height:1.5;margin-top:2px">'+detail+'</div>':'')
+      +(fixLabel?'<button type="button" onclick="'+fixFn+'" style="margin-top:7px;background:'+c+';color:#fff;border:0;border-radius:9px;padding:7px 12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer">'+fixLabel+'</button>':'')
+    +'</div></div>';
+}
+function dkRetry(){ document.getElementById('edit-modal')?.remove(); setTimeout(showDoctor,80); }
+async function showDoctor(){
+  document.getElementById('edit-modal')?.remove();
+  const ov=document.createElement('div'); ov.className='modal-overlay'; ov.id='edit-modal';
+  ov.innerHTML='<div class="modal" style="max-width:460px;max-height:88vh;overflow:auto"><h3>🩺 בדיקה עצמית</h3>'
+    +'<div id="dk-body" style="font-size:14px;color:#5B5B76;padding:14px 0">בודק…</div>'
+    +'<div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById(\'edit-modal\').remove()">סגור</button>'
+    +'<button class="btn-save" id="dk-send">שלח לתמיכה</button></div></div>';
+  document.body.appendChild(ov); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+
+  const rows=[]; const plain=[];
+  const add=(st,t,d,fl,ff)=>{ rows.push(dkRow(st,t,d,fl,ff)); plain.push((st==='ok'?'OK  ':st==='warn'?'שים לב ':'תקלה ')+t+(d?' — '+String(d).replace(/<[^>]+>/g,''):'')); };
+
+  // 1 אינטרנט ושרת
+  let srvOk=false;
+  try{ const c=new AbortController(); setTimeout(()=>c.abort(),6000);
+       const r=await fetch(STAFF_API+'/tasks/health',{signal:c.signal}); srvOk=r.ok; }catch(e){}
+  if(!navigator.onLine) add('fail','אין חיבור לאינטרנט','המשימות שנרשמו נשמרות במכשיר וייסנכרנו כשהחיבור יחזור.');
+  else if(!srvOk) add('warn','השרת לא עונה כרגע','האפליקציה תעבוד, אבל תזכורות וסנכרון עשויים להתעכב.');
+  else add('ok','חיבור לאינטרנט ולשרת','תקין');
+
+  // 2 גרסה
+  try{
+    const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
+    const m=t.match(/const APP_VERSION='([^']+)'/);
+    if(m && m[1]!==APP_VERSION) add('warn','יש גרסה חדשה','אצלך '+APP_VERSION+', באתר '+m[1]+'. חלק מהתקלות נפתרות בעדכון.','רענן עכשיו','location.reload()');
+    else add('ok','גרסת האפליקציה', APP_VERSION);
+  }catch(e){ add('ok','גרסת האפליקציה', APP_VERSION); }
+
+  // 3 חשבון
+  if(curUser) add('ok','מחובר לחשבון', curUser.email||curUser.displayName||'');
+  else add('fail','לא מחובר','בלי חיבור לחשבון המשימות לא נשמרות בענן ולא מגיעות למכשירים אחרים.');
+
+  // 4 הרשאת שימוש
+  if(accessInfo){
+    if(accessInfo.allowed===false) add('fail','הגישה סגורה', accessInfo.reason||'יש לפנות לבעל העסק.');
+    else if(accessInfo.until!=null && accessInfo.daysLeft<=3) add('warn','הגישה עומדת להסתיים','נשארו '+accessInfo.daysLeft+' ימים.');
+    else add('ok','הרשאת שימוש','פעילה');
+  }
+
+  // 5 התראות
+  const ios=IS_IOS, standalone=isStandalone();
+  if(!HAS_NOTIF){
+    if(ios && !standalone) add('fail','התראות לא יעבדו בספארי','באייפון חייבים להתקין את תכל׳ס למסך הבית כדי לקבל התראות.','איך מתקינים','installHint(true)');
+    else add('warn','הדפדפן לא תומך בהתראות','');
+  } else if(Notification.permission==='granted'){
+    let sub=null;
+    try{ const reg=await navigator.serviceWorker.getRegistration(); sub=reg&&await reg.pushManager.getSubscription(); }catch(e){}
+    if(sub) add('ok','התראות','מאושרות ורשומות');
+    else add('warn','ההתראות מאושרות אבל לא נרשמו','התזכורות לא יגיעו עד שנרשום מחדש.','רשום עכשיו','registerPush(true).then(()=>dkRetry())');
+  } else if(Notification.permission==='denied'){
+    add('fail','ההתראות חסומות','צריך לאשר אותן בהגדרות המכשיר עבור תכל׳ס. תזכורות לא יגיעו.','פתח הסבר','notifSettings()');
+  } else {
+    add('warn','ההתראות עוד לא אושרו','','אשר התראות','requestNotify()');
+  }
+
+  // 6 מיקרופון
+  const SRok = !!(window.SpeechRecognition||window.webkitSpeechRecognition);
+  let micPerm='';
+  try{ if(navigator.permissions&&navigator.permissions.query){ const st=await navigator.permissions.query({name:'microphone'}); micPerm=st.state; } }catch(e){}
+  if(typeof micKbdMode==='function' && micKbdMode())
+    add('warn','הקלטה דרך המקלדת','במכשיר הזה ההקלטה הרגילה לא נפתחה, אז כפתור הדיבור פותח את המקלדת והכתבה עובדת משם.','נסה שוב הקלטה רגילה','micKbdClear();dkRetry()');
+  else if(!SRok)
+    add(ios?'warn':'fail','הדפדפן לא תומך בהקלטה', ios?'אפשר להכתיב דרך המיקרופון שבמקלדת.':'אפשר להקליד את המשימה.');
+  else if(micPerm==='denied')
+    add('fail','הגישה למיקרופון חסומה','צריך לאשר מיקרופון בהגדרות המכשיר עבור תכל׳ס.');
+  else add('ok','מיקרופון', micPerm==='granted'?'מאושר':'זמין');
+
+  // 7 יומן
+  if(gcalSrv && gcalSrv.configured){
+    if(!gcalSrv.connected) add('warn','היומן לא מחובר','משימות לא ייכנסו ליומן Google.','חבר יומן','gcalButton()');
+    else if(!gcalSrv.events) add('warn','מחובר, אבל בלי אירועים ביומן','המשימות נכנסות ל-Google Tasks בלבד. כדי שיופיעו כאירוע ביומן צריך להדליק "גם כאירוע ביומן".','פתח הגדרות יומן','gcalButton()');
+    else add('ok','סנכרון ליומן','מחובר ('+(gcalSrv.email||'')+') ואירועים דולקים');
+  }
+
+  // 8 איזו רשימה רואים
+  const open=Object.values(tasks||{}).filter(t=>!t.done).length;
+  const lname = allView ? 'כל המשימות' : (curList ? ((myLists&&myLists[curList]&&myLists[curList].name)||'רשימה משותפת') : 'שלי (פרטי)');
+  if(!allView && open===0)
+    add('warn','אתה נמצא ברשימה "'+lname+'" והיא ריקה','משימה שנוצרה ברשימה אחרת לא תופיע כאן.','הצג את כל המשימות','showAllTasks();document.getElementById(\'edit-modal\').remove()');
+  else add('ok','הרשימה שמוצגת', lname+' · '+open+' משימות פתוחות');
+
+  // 9 אחסון מקומי
+  try{ localStorage.setItem('tk_dk','1'); localStorage.removeItem('tk_dk'); add('ok','שמירה במכשיר','תקינה'); }
+  catch(e){ add('fail','המכשיר חוסם שמירה מקומית','כנראה גלישה פרטית. העדפות והתראות לא יישמרו.'); }
+
+  const body=document.getElementById('dk-body');
+  if(body) body.innerHTML=rows.join('');
+  const sendBtn=document.getElementById('dk-send');
+  if(sendBtn) sendBtn.onclick=()=>{
+    const contact=(accessInfo&&accessInfo.contact)||'0559800017';
+    const who=(curUser&&curUser.email)||'';
+    const txt='תכל׳ס – בדיקה עצמית\n'+(who?who+'\n':'')
+      +(ios?'iPhone':statsPlatform())+(standalone?' · ממסך הבית':' · בדפדפן')+' · '+APP_VERSION+'\n\n'+plain.join('\n');
+    const num=String(contact).replace(/\D/g,'').replace(/^0/,'972');
+    window.open('https://wa.me/'+num+'?text='+encodeURIComponent(txt),'_blank');
+  };
+}
 function showHelp(){
   document.getElementById('edit-modal')?.remove();
   try{ localStorage.setItem('tk_help_seen','1'); }catch(e){}
@@ -3432,7 +3547,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-11-26b';
+const APP_VERSION='2026-12-01a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
