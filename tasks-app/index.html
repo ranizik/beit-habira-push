@@ -2822,13 +2822,43 @@ async function wbApi(path, body){
     return await r.json();
   }catch(e){ return null; }
 }
+// לפני שליחה ידנית: מראים בדיוק מה יישלח ובאיזו שעה זה אצלו. אי אפשר לבטל התראה שיצאה.
+async function wbAsk(btn){
+  const uid=btn.dataset.uid, name=btn.dataset.name||'משתמש';
+  const was=btn.textContent; btn.disabled=true; btn.textContent='רגע...';
+  const p=await wbApi('send',{uid,preview:true});
+  btn.disabled=false; btn.textContent=was;
+  if(!p||!p.ok||!p.preview){ showToast((p&&p.error)||'לא הצלחתי להכין תצוגה מקדימה'); return; }
+  const v=p.preview;
+  const ov=document.createElement('div'); ov.className='modal-overlay'; ov.id='wb-modal'; ov.style.zIndex='10060'; ov.dir='rtl';
+  ov.innerHTML='<div class="modal" style="max-width:430px"><h3 style="margin-bottom:6px">💬 לשלוח תזכורת ל'+escA(name)+'?</h3>'
+    +'<div style="font-size:13px;color:#5B5B76;margin-bottom:10px">ההתראה תגיע לטלפון שלו <b>מיד</b>, ואי אפשר לבטל אותה.</div>'
+    +(v.night||v.rest
+      ? '<div style="background:#FFF4E5;border:1px solid #F5C77E;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px">'
+        +(v.night?'🌙 <b>אצלו עכשיו '+escA(v.hm)+'</b> – שעת לילה. הטלפון יצלצל לו עכשיו.':'')
+        +(v.night&&v.rest?'<br>':'')
+        +(v.rest?'🕯️ אצלו עכשיו שישי או שבת.':'')+'</div>'
+      : '<div style="font-size:12px;color:#8A88A8;margin-bottom:8px">אצלו עכשיו '+escA(v.hm)+'</div>')
+    +'<div style="font-size:12px;color:#8A88A8;margin-bottom:4px">כך זה ייראה אצלו:</div>'
+    +'<div style="border:1.5px solid #E2E1F0;border-radius:14px;padding:11px 12px;background:#F4F3FB">'
+      +'<div style="font-weight:700;font-size:14px;color:#1E1B4B">'+escA(v.title)+'</div>'
+      +'<div style="font-size:13px;color:#5B5B76;margin-top:3px;line-height:1.5">'+escA(v.body)+'</div></div>'
+    +(v.open?'':'<div style="font-size:12px;color:#8A88A8;margin-top:6px">אין לו משימות פתוחות, אז זו הזמנה לחזור ולהתחיל.</div>')
+    +'<div class="modal-btns" style="margin-top:14px"><button class="btn-cancel" id="wb-no">ביטול</button><button class="btn-save" id="wb-yes" style="background:'+(v.night||v.rest?'#B42318':'')+'">'+(v.night||v.rest?'שלח בכל זאת':'שלח עכשיו')+'</button></div></div>';
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.addEventListener('click',e=>{ if(e.target===ov) close(); });
+  document.getElementById('wb-no').onclick=close;
+  document.getElementById('wb-yes').onclick=async()=>{
+    const y=document.getElementById('wb-yes'); y.disabled=true; y.textContent='שולח...';
+    const r=await wbApi('send',{uid});
+    close();
+    if(r&&r.ok){ btn.textContent='נשלח ✓'; btn.style.background='#16A34A'; btn.disabled=true; showToast('ההודעה נשלחה ✓'); }
+    else showToast((r&&r.error)||'השליחה נכשלה');
+  };
+}
 function wbWire(){
-  document.querySelectorAll('.wb-send').forEach(b=>{ b.onclick=async()=>{
-    b.disabled=true; const was=b.textContent; b.textContent='שולח...';
-    const r=await wbApi('send',{uid:b.dataset.uid});
-    if(r&&r.ok){ b.textContent='נשלח ✓'; b.style.background='#16A34A'; showToast('ההודעה נשלחה ✓'); }
-    else { b.disabled=false; b.textContent=was; showToast((r&&r.error)||'השליחה נכשלה'); }
-  }; });
+  document.querySelectorAll('.wb-send').forEach(b=>{ b.onclick=()=>wbAsk(b); });
   const on=document.getElementById('wb-on'), days=document.getElementById('wb-days'), sh=document.getElementById('wb-shabbat');
   if(!on) return;
   wbApi('cfg').then(c=>{ if(!c||!c.ok) return; on.checked=c.on!==false; days.value=String(c.days||10); sh.checked=!!c.shabbat; });
@@ -2914,7 +2944,7 @@ function retentionHtml(R){
   // כפתור הודעה אישית: דוחף התראה עם המשימות הפתוחות שלו. בלי טלפון, בלי לחייג.
   const sendBtn=u=>!u.push
       ? '<span style="font-size:11px;color:#8A88A8;white-space:nowrap">אין לו התראות</span>'
-      : '<button type="button" class="wb-send" data-uid="'+escA(u.uid)+'" style="flex:none;height:30px;padding:0 12px;border-radius:999px;border:0;background:#1E1B4B;color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">'
+      : '<button type="button" class="wb-send" data-uid="'+escA(u.uid)+'" data-name="'+escA(u.name||'משתמש')+'" style="flex:none;height:30px;padding:0 12px;border-radius:999px;border:0;background:#1E1B4B;color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">'
         +(u.sent?'שלח שוב':'שלח תזכורת')+'</button>'
         +(u.sent?'<span style="font-size:11px;color:#8A88A8;white-space:nowrap">נשלח '+ago(u.sent)+'</span>':'');
   return '<div style="font-weight:700;font-size:15px;margin:18px 0 6px">🔄 מי חוזר ומי נעלם</div>'
@@ -3811,7 +3841,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-03g';
+const APP_VERSION='2026-12-03h';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
