@@ -814,8 +814,8 @@ async function notifSettings(){
         :'<b>🔕 ההתראות עוד לא פעילות במכשיר הזה.</b><br><button class="btn-save" id="n-enable" style="margin-top:6px;padding:8px 14px">🔔 הפעל התראות במכשיר הזה</button><div id="n-enable-hint" style="display:none;margin-top:6px">לא הופיעה שאלה? לחץ על סמל הפעמון/המנעול שליד הכתובת למעלה ← <b>התראות</b> ← <b>אפשר</b>.</div>')
       +'</div>')
     +'<div style="font-size:13px;color:#5B5B76">בחר מתי לקבל תזכורת על משימה עם תאריך/שעה. ההגדרה אישית ושמורה בחשבון.</div>'
-    +sec('☀️ סיכום בוקר')
-    +row('n-am','<span>התראה אחת בבוקר עם משימות היום, בשעה</span><input id="n-am-time" type="time" style="width:auto;margin:0;padding:4px 8px">')
+    +sec('☀️ תכל׳סת היום')
+    +row('n-am','<span>סיכום אחד בבוקר עם המשימות של היום, בשעה</span><input id="n-am-time" type="time" style="width:auto;margin:0;padding:4px 8px">')
     +'<div style="font-size:12px;color:#5B5B76">נשלחת רק אם יש משימות להיום או באיחור. פעם אחת ביום.</div>'
     +sec('📅 מתי להזכיר')
     +row('n-eve','<span>יום לפני, בשעה</span><input id="n-eve-time" type="time" style="width:auto;margin:0;padding:4px 8px">')
@@ -2811,6 +2811,29 @@ async function showStats(tab){
     +chart('כניסות לקישור ביום','visitors','#FF5A5F')+chart('משתמשים חדשים','newUsers','#217346')+chart('משימות שנוצרו','tasks','#E53935')
     +'<div style="font-size:11px;color:#999;margin-top:10px">משתמשים חדשים ומשימות – כולל נתונים מלפני המדידה. פעילים, התקנות וקול/הקלדה – נאספים מ-'+since+'.</div>'
     +'</details>';
+  wbWire();
+}
+// הודעת החזרה: שליחה ידנית לאדם מהרשימה, והמתג של השליחה האוטומטית
+async function wbApi(path, body){
+  try{
+    const u=TASKS_APP.auth().currentUser; if(!u) return null;
+    const t=await u.getIdToken();
+    const r=await fetch(STAFF_API+'/tasks/winback/'+path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify(body||{})});
+    return await r.json();
+  }catch(e){ return null; }
+}
+function wbWire(){
+  document.querySelectorAll('.wb-send').forEach(b=>{ b.onclick=async()=>{
+    b.disabled=true; const was=b.textContent; b.textContent='שולח...';
+    const r=await wbApi('send',{uid:b.dataset.uid});
+    if(r&&r.ok){ b.textContent='נשלח ✓'; b.style.background='#16A34A'; showToast('ההודעה נשלחה ✓'); }
+    else { b.disabled=false; b.textContent=was; showToast((r&&r.error)||'השליחה נכשלה'); }
+  }; });
+  const on=document.getElementById('wb-on'), days=document.getElementById('wb-days');
+  if(!on) return;
+  wbApi('cfg').then(c=>{ if(!c||!c.ok) return; on.checked=c.on!==false; days.value=String(c.days||10); });
+  const save=async()=>{ const r=await wbApi('cfg',{on:on.checked,days:Number(days.value)}); showToast(r&&r.ok?'נשמר ✓':'שגיאה'); };
+  on.onchange=save; days.onchange=save;
 }
 // אימות בעלים לפני ניהול: כפתור Google, השרת בודק שזה ranizik@gmail.com ומחזיר כניסה עם הרשאת ניהול
 function showAdminVerify(){
@@ -2885,8 +2908,15 @@ function retentionHtml(R){
       +'<td style="padding:5px 3px;text-align:center">'+cell(c.w4)+'</td></tr>').join('')
     +'</table><div style="font-size:11px;color:#999;margin-top:4px">"–" = עוד לא עברה מספיק זמן כדי לדעת.</div>':'';
   const W=R.watch||[];
+  const ago=ms=>{ const d=Math.round((Date.now()-ms)/864e5); return d<=0?'היום':d===1?'אתמול':'לפני '+d+' ימים'; };
   const who=u=>escA(u.name||'משתמש')+(u.tasks?'':' <span style="color:#B42318">· 0 משימות</span>')
     +'<span style="color:#8A88A8;font-size:11px"> · '+(u.quiet==null?'לא נכנס מאז ההרשמה':'לא נכנס '+u.quiet+' ימים')+(u.days?' · היה פעיל '+u.days+' ימים':'')+'</span>';
+  // כפתור הודעה אישית: דוחף התראה עם המשימות הפתוחות שלו. בלי טלפון, בלי לחייג.
+  const sendBtn=u=>!u.push
+      ? '<span style="font-size:11px;color:#8A88A8;white-space:nowrap">אין לו התראות</span>'
+      : '<button type="button" class="wb-send" data-uid="'+escA(u.uid)+'" style="flex:none;height:30px;padding:0 12px;border-radius:999px;border:0;background:#1E1B4B;color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">'
+        +(u.sent?'שלח שוב':'שלח תזכורת')+'</button>'
+        +(u.sent?'<span style="font-size:11px;color:#8A88A8;white-space:nowrap">נשלח '+ago(u.sent)+'</span>':'');
   return '<div style="font-weight:700;font-size:15px;margin:18px 0 6px">🔄 מי חוזר ומי נעלם</div>'
     +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">'
     +box(R.core,'נאמנים','5+ ימים, נכנסו השבוע','#0F6B3E')
@@ -2894,10 +2924,15 @@ function retentionHtml(R){
     +box(R.oneAndDone,'נרשמו ולא חזרו','אף פעם לא חזרו אחרי יום ההרשמה','#B42318')
     +box(R.noTask,'בלי משימה אחת','נרשמו ולא הוסיפו כלום','#B42318')+'</div>'
     +cohort
-    +'<details style="margin-top:12px;border:1.5px solid #E2E1F0;border-radius:14px;padding:4px 12px"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:8px 0">📞 שווה טלפון ('+W.length+')</summary>'
-    +'<div style="font-size:11.5px;color:#8A88A8;margin-bottom:6px">מי שהתחיל ונעלם, או נרשם ולא התחיל. אלה שהודעה אחת יכולה להחזיר.</div>'
-    +(W.length?W.map(u=>'<div style="padding:7px 0;border-bottom:1px solid #EEEDF7;font-size:13px">'+who(u)+'</div>').join('')
+    +'<details style="margin-top:12px;border:1.5px solid #E2E1F0;border-radius:14px;padding:4px 12px"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:8px 0">💬 שווה הודעה ('+W.length+')</summary>'
+    +'<div style="font-size:11.5px;color:#8A88A8;margin-bottom:6px">מי שהתחיל ונעלם, או נרשם ולא התחיל. "שלח תזכורת" דוחף לו התראה עם המשימות הפתוחות שלו – בלי לחייג.</div>'
+    +(W.length?W.map(u=>'<div style="padding:7px 0;border-bottom:1px solid #EEEDF7;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+        +'<span style="flex:1;min-width:140px">'+who(u)+'</span>'+sendBtn(u)+'</div>').join('')
       :'<div style="color:#888;font-size:12px">אין כרגע – כולם פעילים 👍</div>')
+    +'<div style="border-top:1px solid #EEEDF7;margin-top:8px;padding-top:8px">'
+    +'<label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="wb-on" style="width:18px;height:18px;margin:0"> <span>לשלוח תזכורת אוטומטית למי שלא נכנס</span></label>'
+    +'<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;color:#5B5B76">אחרי <select id="wb-days" style="width:auto;margin:0;padding:4px 8px"><option value="7">7 ימים</option><option value="10">10 ימים</option><option value="14">14 ימים</option><option value="21">21 ימים</option><option value="30">30 ימים</option></select> בלי כניסה</div>'
+    +'<div style="font-size:11px;color:#8A88A8;margin-top:4px">לכל היותר פעמיים לאדם, עם 30 יום ביניהן. ההודעה מכילה רק את המשימות שלו.</div></div>'
     +'</details>';
 }
 // מי נכנס ומתי - 14 הימים האחרונים
@@ -3775,7 +3810,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-03e';
+const APP_VERSION='2026-12-03f';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
