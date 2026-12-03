@@ -2829,11 +2829,11 @@ function wbWire(){
     if(r&&r.ok){ b.textContent='נשלח ✓'; b.style.background='#16A34A'; showToast('ההודעה נשלחה ✓'); }
     else { b.disabled=false; b.textContent=was; showToast((r&&r.error)||'השליחה נכשלה'); }
   }; });
-  const on=document.getElementById('wb-on'), days=document.getElementById('wb-days');
+  const on=document.getElementById('wb-on'), days=document.getElementById('wb-days'), sh=document.getElementById('wb-shabbat');
   if(!on) return;
-  wbApi('cfg').then(c=>{ if(!c||!c.ok) return; on.checked=c.on!==false; days.value=String(c.days||10); });
-  const save=async()=>{ const r=await wbApi('cfg',{on:on.checked,days:Number(days.value)}); showToast(r&&r.ok?'נשמר ✓':'שגיאה'); };
-  on.onchange=save; days.onchange=save;
+  wbApi('cfg').then(c=>{ if(!c||!c.ok) return; on.checked=c.on!==false; days.value=String(c.days||10); sh.checked=!!c.shabbat; });
+  const save=async()=>{ const r=await wbApi('cfg',{on:on.checked,days:Number(days.value),shabbat:sh.checked}); showToast(r&&r.ok?'נשמר ✓':'שגיאה'); };
+  on.onchange=save; days.onchange=save; sh.onchange=save;
 }
 // אימות בעלים לפני ניהול: כפתור Google, השרת בודק שזה ranizik@gmail.com ומחזיר כניסה עם הרשאת ניהול
 function showAdminVerify(){
@@ -2932,7 +2932,8 @@ function retentionHtml(R){
     +'<div style="border-top:1px solid #EEEDF7;margin-top:8px;padding-top:8px">'
     +'<label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="wb-on" style="width:18px;height:18px;margin:0"> <span>לשלוח תזכורת אוטומטית למי שלא נכנס</span></label>'
     +'<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;color:#5B5B76">אחרי <select id="wb-days" style="width:auto;margin:0;padding:4px 8px"><option value="7">7 ימים</option><option value="10">10 ימים</option><option value="14">14 ימים</option><option value="21">21 ימים</option><option value="30">30 ימים</option></select> בלי כניסה</div>'
-    +'<div style="font-size:11px;color:#8A88A8;margin-top:4px">לכל היותר פעמיים לאדם, עם 30 יום ביניהן. ההודעה מכילה רק את המשימות שלו.</div></div>'
+    +'<label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin-top:6px;cursor:pointer"><input type="checkbox" id="wb-shabbat" style="width:16px;height:16px;margin:0"> <span>לשלוח גם בשישי–שבת</span></label>'
+    +'<div style="font-size:11px;color:#8A88A8;margin-top:4px">נשלח ב-10:00 <b>לפי השעה אצל המשתמש</b> (גם למי שבחו"ל). לכל היותר פעמיים לאדם, עם 30 יום ביניהן. ההודעה מכילה רק את המשימות שלו.</div></div>'
     +'</details>';
 }
 // מי נכנס ומתי - 14 הימים האחרונים
@@ -3810,7 +3811,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-03f';
+const APP_VERSION='2026-12-03g';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
