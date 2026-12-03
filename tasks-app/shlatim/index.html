@@ -47,7 +47,7 @@
 .sg-qty{font-size:1.55em;font-weight:700;line-height:1}
 .sg-half .sg-main{justify-content:center}
 .sg-old{border-inline-start:.025em solid rgba(26,22,19,.35);padding-inline-start:.20em;flex-shrink:0}
-.sg-oldnum{font-weight:700;text-decoration-line:line-through;line-height:1.3}
+.sg-oldnum{font-weight:700;line-height:1.3}
 .sg-note{font-weight:600;color:var(--sand);margin-top:.14em;text-align:center}
 .sg-grow{flex-grow:1}
 .sg-foot{border-top:.02em solid rgba(251,248,243,.28);padding-top:.12em;
@@ -130,7 +130,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 5</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 6</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="panel">
@@ -282,11 +282,12 @@ function bandHTML(d){
       '</div>';
   }
   return '<div class="sg-band two">'+
-    '<div><div class="sg-lbl" style="font-size:.17em">מחיר מועדון</div>'+
-    '<div class="sg-main"><span class="sg-cur" style="font-size:.32em">₪</span>'+
-    '<span class="sg-num" style="font-size:.72em">'+esc(d.main)+'</span></div></div>'+
-    '<div class="sg-old"><div class="sg-lbl" style="font-size:.15em">מחיר רגיל</div>'+
-    '<div class="sg-oldnum" style="font-size:.32em">₪ '+esc(d.old)+'</div></div></div>';
+    '<div class="sg-half"><div class="sg-lbl" style="font-size:.19em">מחיר מועדון</div>'+
+    '<div class="sg-main"><span class="sg-cur" style="font-size:.30em">₪</span>'+
+    '<span class="sg-num" style="font-size:.62em">'+esc(d.main)+'</span></div></div>'+
+    '<div class="sg-half sg-old"><div class="sg-lbl" style="font-size:.19em">מחיר רגיל</div>'+
+    '<div class="sg-main"><span class="sg-cur" style="font-size:.26em">₪</span>'+
+    '<span class="sg-num" style="font-size:.46em">'+esc(d.old)+'</span></div></div></div>';
 }
 
 function signHTML(d, size){
