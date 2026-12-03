@@ -1373,7 +1373,9 @@ async function showDoctor(){
   // 2 גרסה
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
-    const m=t.match(/const APP_VERSION='([^']+)'/);
+    // הביטוי חייב להיות מעוגן לתחילת שורה: הטקסט הזה מופיע בקובץ גם בתוך הקוד הזה עצמו,
+    // ובלי העיגון הבדיקה מוצאת את עצמה ומדווחת לנצח על "גרסה חדשה".
+    const m=t.match(/^const APP_VERSION='(\d{4}-\d{2}-\d{2}[a-z]?)'/m);
     if(m && m[1]!==APP_VERSION) add('warn','יש גרסה חדשה','אצלך '+APP_VERSION+', באתר '+m[1]+'. חלק מהתקלות נפתרות בעדכון.','רענן עכשיו','location.reload()');
     else add('ok','גרסת האפליקציה', APP_VERSION);
   }catch(e){ add('ok','גרסת האפליקציה', APP_VERSION); }
@@ -3547,11 +3549,13 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-01a';
+const APP_VERSION='2026-12-03a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
-    const m=t.match(/const APP_VERSION='([^']+)'/);
+    // הביטוי חייב להיות מעוגן לתחילת שורה: הטקסט הזה מופיע בקובץ גם בתוך הקוד הזה עצמו,
+    // ובלי העיגון הבדיקה מוצאת את עצמה ומדווחת לנצח על "גרסה חדשה".
+    const m=t.match(/^const APP_VERSION='(\d{4}-\d{2}-\d{2}[a-z]?)'/m);
     if(m && m[1]!==APP_VERSION && !isRecording && (beforePanel || !document.getElementById('edit-modal')) && !document.getElementById('f-name').value){ location.reload(); return true; }
   }catch(e){}
   return false;
