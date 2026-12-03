@@ -309,3 +309,22 @@ test('הכתבה: "מה-22 לדצמבר" שנשמע כ-122', () => {
   assert.equal(parse('לשלם 199 שקל').date, null);
   assert.equal(parse('לספור 150 ארגזים').date, null);
 });
+
+// העדכון האוטומטי משווה גרסאות ע"י חיפוש השורה בקובץ שמגיע מהשרת. הטקסט הזה מופיע
+// בקובץ גם בתוך הקוד שמחפש אותו, ולכן ביטוי לא מעוגן מוצא את עצמו ומדווח לנצח
+// על "גרסה חדשה". קרה בפועל ב-2026-12-01.
+test('בדיקת גרסה: הביטוי מוצא את הגרסה האמיתית ולא את עצמו', () => {
+  const declared = html.match(/^const APP_VERSION='([^']+)'/m);
+  assert.ok(declared, 'לא נמצאה הצהרת APP_VERSION בתחילת שורה');
+
+  // כל ביטוי שהקוד משתמש בו לבדיקת עדכון חייב להחזיר בדיוק את הגרסה המוצהרת
+  const used = [...html.matchAll(/t\.match\((\/[^\n]*APP_VERSION[^\n]*?\/[a-z]*)\)/g)].map((m) => m[1]);
+  assert.ok(used.length >= 1, 'לא נמצאה בדיקת גרסה בקוד');
+  for (const src of used) {
+    const body = src.replace(/^\//, '').replace(/\/[a-z]*$/, '');
+    const flags = (src.match(/\/([a-z]*)$/) || [, ''])[1];
+    const found = html.match(new RegExp(body, flags));
+    assert.ok(found, 'הביטוי ' + src + ' לא מצא כלום');
+    assert.equal(found[1], declared[1], 'הביטוי ' + src + ' מצא "' + found[1] + '" במקום את הגרסה');
+  }
+});
