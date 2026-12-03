@@ -1,0 +1,30 @@
+# בדיקת אבחון זמנית לעורך השלטים — רצה רק בהפעלה ידנית, לא בכל push.
+# מדפיסה את כותרות התשובה של השרת כדי לראות למה הדפדפן לא מציג את הדף.
+name: בדיקת שלטים
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: כותרות התשובה
+        run: |
+          for p in "" "index.html" "manifest.webmanifest" "sw.js" "icon-192.png"; do
+            echo "──────── /tasks/shlatim/$p ────────"
+            curl -sS -D - -o /dev/null -L --max-time 30 \
+              -A "Mozilla/5.0 (Linux; Android 13) Chrome/131 Mobile Safari/537.36" \
+              "https://beit-habira.com/tasks/shlatim/$p" || echo "curl failed"
+            echo
+          done
+
+      - name: תחילת גוף הדף
+        run: |
+          echo "──────── first 400 bytes ────────"
+          curl -sS -L --max-time 30 \
+            -A "Mozilla/5.0 (Linux; Android 13) Chrome/131 Mobile Safari/537.36" \
+            "https://beit-habira.com/tasks/shlatim/" | head -c 400 || echo "curl failed"
+          echo
+          echo "──────── manifest body ────────"
+          curl -sS -L --max-time 30 "https://beit-habira.com/tasks/shlatim/manifest.webmanifest" | head -c 300 || echo "curl failed"
