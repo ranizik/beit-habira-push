@@ -317,7 +317,7 @@ body{font-family:'Rubik',system-ui,Arial,sans-serif;background:var(--bg);color:v
     <button class="notif-status" id="qr-btn" onclick="hdrGo(showQr)">📱 ברקוד להורדה</button>
     <button class="notif-status" id="help-btn" onclick="hdrGo(showHelp)">❓ עזרה – איך משתמשים</button>
     <button class="notif-status" id="doctor-btn" onclick="hdrGo(showDoctor)">🩺 משהו לא עובד?</button>
-    <button class="notif-status" id="sup-btn" onclick="hdrGo(showSupport)">🛟 פנייה לתמיכה</button>
+    <button class="notif-status" id="sup-btn" onclick="hdrGo(showSupport)">💬 דבר איתי</button>
     <button class="notif-status" id="stats-btn" onclick="hdrGo(showStats)" style="display:none">📊 ניהול</button>
     <button class="notif-status" id="logout-btn" onclick="hdrGo(logout)" style="display:none">⏻ התנתק</button>
   </div>
@@ -353,6 +353,9 @@ body{font-family:'Rubik',system-ui,Arial,sans-serif;background:var(--bg);color:v
   </div>
 </div>
 
+<div id="sup-bar" style="text-align:center;margin:2px 0 10px">
+  <button type="button" id="sup-open" onclick="showSupport()" style="background:#EFECFF;border:1.5px solid #DCD8FF;color:#1E1B4B;border-radius:14px;padding:13px 24px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 2px 6px rgba(30,27,75,.08)">💬 דבר איתי</button>
+</div>
 <div class="lists-bar" id="lists-bar"></div>
 <div class="list-members" id="list-members"></div>
 <div class="stats" id="cat-bar"></div>
@@ -365,9 +368,6 @@ body{font-family:'Rubik',system-ui,Arial,sans-serif;background:var(--bg);color:v
 </div>
 <div class="task-list" id="tbl-body"></div>
 <div class="stats" id="stats-bar"></div>
-<div id="sup-bar" style="text-align:center;margin:14px 0 2px">
-  <button type="button" id="sup-open" onclick="showSupport()" style="background:#EFECFF;border:1px solid #DCD8FF;color:#1E1B4B;border-radius:12px;padding:9px 16px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer">🛟 פנייה לתמיכה</button>
-</div>
 <footer class="copy">© 2026 רני איציק · כל הזכויות שמורות · <a href="#" onclick="openTerms();return false">תנאי שימוש</a> · <a href="privacy.html" target="_blank" rel="noopener">פרטיות</a></footer>
 </div>
 
@@ -1482,10 +1482,13 @@ function supThread(t){
 async function showSupport(){
   document.getElementById('edit-modal')?.remove();
   const ov=document.createElement('div'); ov.className='modal-overlay'; ov.id='edit-modal';
-  ov.innerHTML='<div class="modal" style="max-width:460px;max-height:88vh;overflow:auto"><h3>🛟 פנייה לתמיכה</h3>'
+  ov.innerHTML='<div class="modal" style="max-width:460px;max-height:88vh;overflow:auto">'
+    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">'
+    +'<div style="flex:1;font-weight:800;font-size:16px;color:#1E1B4B">💬 תכל׳ס, מה הבעיה?</div>'
+    +'<button type="button" onclick="document.getElementById(\'edit-modal\').remove()" aria-label="סגור" style="width:36px;height:36px;flex:none;border-radius:50%;border:0;background:#F4F3FB;color:#1E1B4B;font-size:18px;font-family:inherit;cursor:pointer">✕</button></div>'
     +'<div style="font-size:13.5px;color:#5B5B76;line-height:1.55;margin-bottom:10px">כתוב מה לא עובד ונחזור אליך. נתוני הבדיקה הטכנית של המכשיר יישלחו יחד עם הפנייה, בלי תוכן המשימות.</div>'
     +'<textarea id="sup-text" rows="3" placeholder="מה לא עובד?" style="width:100%;box-sizing:border-box;font-family:inherit;font-size:15px;padding:10px;border:1px solid #E2E1F0;border-radius:12px;resize:vertical"></textarea>'
-    +'<div class="modal-btns" style="margin-top:10px"><button class="btn-cancel" onclick="document.getElementById(\'edit-modal\').remove()">סגור</button><button class="btn-save" id="sup-send">שלח פנייה</button></div>'
+    +'<div class="modal-btns" style="margin-top:10px"><button class="btn-cancel" onclick="document.getElementById(\'edit-modal\').remove()">סגור</button><button class="btn-save" id="sup-send">שלח</button></div>'
     +'<div id="sup-list" style="margin-top:14px"></div></div>';
   document.body.appendChild(ov); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
   document.getElementById('sup-send').onclick=supSend;
@@ -1520,8 +1523,8 @@ async function supReply(id){
 // סימון על הכפתור כשיש תשובה שלא נקראה
 function supBadge(n){
   const b=document.getElementById('sup-open'); if(!b) return;
-  if(n>0){ b.textContent='🛟 יש לך תשובה מהתמיכה'; b.style.background='#FF5A5F'; b.style.color='#fff'; b.style.borderColor='#FF5A5F'; }
-  else { b.textContent='🛟 פנייה לתמיכה'; b.style.background='#EFECFF'; b.style.color='#1E1B4B'; b.style.borderColor='#DCD8FF'; }
+  if(n>0){ b.textContent='💬 יש לך תשובה'; b.style.background='#FF5A5F'; b.style.color='#fff'; b.style.borderColor='#FF5A5F'; }
+  else { b.textContent='💬 דבר איתי'; b.style.background='#EFECFF'; b.style.color='#1E1B4B'; b.style.borderColor='#DCD8FF'; }
 }
 async function supCheck(){
   const j=await supApi('mine');
@@ -3703,7 +3706,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-03b';
+const APP_VERSION='2026-12-03c';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
