@@ -814,6 +814,9 @@ async function notifSettings(){
         :'<b>🔕 ההתראות עוד לא פעילות במכשיר הזה.</b><br><button class="btn-save" id="n-enable" style="margin-top:6px;padding:8px 14px">🔔 הפעל התראות במכשיר הזה</button><div id="n-enable-hint" style="display:none;margin-top:6px">לא הופיעה שאלה? לחץ על סמל הפעמון/המנעול שליד הכתובת למעלה ← <b>התראות</b> ← <b>אפשר</b>.</div>')
       +'</div>')
     +'<div style="font-size:13px;color:#5B5B76">בחר מתי לקבל תזכורת על משימה עם תאריך/שעה. ההגדרה אישית ושמורה בחשבון.</div>'
+    +sec('☀️ סיכום בוקר')
+    +row('n-am','<span>התראה אחת בבוקר עם משימות היום, בשעה</span><input id="n-am-time" type="time" style="width:auto;margin:0;padding:4px 8px">')
+    +'<div style="font-size:12px;color:#5B5B76">נשלחת רק אם יש משימות להיום או באיחור. פעם אחת ביום.</div>'
     +sec('📅 מתי להזכיר')
     +row('n-eve','<span>יום לפני, בשעה</span><input id="n-eve-time" type="time" style="width:auto;margin:0;padding:4px 8px">')
     +row('n-at','<span>בשעת המשימה</span>')
@@ -844,6 +847,7 @@ async function notifSettings(){
   const showNag=()=>{ nagOpts.style.display=modeSel.value==='off'?'none':'flex'; }; modeSel.onchange=showNag;
   const j=await nagApi().catch(()=>null);
   if(j&&j.ok){
+    document.getElementById('n-am').checked=j.am!==false; document.getElementById('n-am-time').value=j.amTime||'08:00';
     document.getElementById('n-eve').checked=j.eve!==false; document.getElementById('n-eve-time').value=j.eveTime||'20:00';
     document.getElementById('n-at').checked=j.at!==false; before=Array.isArray(j.before)?j.before.map(Number):[]; paint();
     modeSel.value=j.mode||'off'; document.getElementById('n-every').value=String(j.every||30); document.getElementById('n-max').value=String(j.max==null?3:j.max);
@@ -851,7 +855,8 @@ async function notifSettings(){
   }
   showNag();
   document.getElementById('n-save').onclick=async()=>{
-    const body={eve:document.getElementById('n-eve').checked, eveTime:document.getElementById('n-eve-time').value||'20:00', at:document.getElementById('n-at').checked, before,
+    const body={am:document.getElementById('n-am').checked, amTime:document.getElementById('n-am-time').value||'08:00',
+      eve:document.getElementById('n-eve').checked, eveTime:document.getElementById('n-eve-time').value||'20:00', at:document.getElementById('n-at').checked, before,
       mode:modeSel.value, every:Number(document.getElementById('n-every').value), max:Number(document.getElementById('n-max').value), calAlert:document.getElementById('n-cal').checked};
     const r=await nagApi(body).catch(()=>null);
     if(r&&r.ok){ showToast('התזכורות נשמרו ✓'); ov.remove(); } else showToast('שגיאה בשמירה');
@@ -2793,6 +2798,7 @@ async function showStats(tab){
     admTodoHtml(admAcc)+asOf+
     grid([card('פעילים היום',td.active||0), card('פעילים השבוע',U.active7,'ב-30 יום: '+U.active30), card('משתמשים רשומים',U.total,'חדשים השבוע: '+U.new7)])
     +dependHtml(j)
+    +retentionHtml(j.retention)
     +activityHtml(j.activity||[])
     +'<details style="margin-top:14px;border:1.5px solid #E2E1F0;border-radius:14px;padding:4px 12px"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:8px 0">עוד נתונים</summary>'
     +'<div style="font-weight:600;margin-bottom:6px">🔗 כניסות לקישור (גם בלי הרשמה)</div>'
@@ -2863,6 +2869,36 @@ function dependHtml(j){
     +'<div style="font-size:12px;margin:6px 0 0;color:'+lvl[1]+';font-weight:600">'+lvl[0]+'</div>'
     +pctChart
     +'<details style="margin-top:14px;border:1.5px solid #E2E1F0;border-radius:14px;padding:4px 12px"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:8px 0">📝 משימות לפי משתמש <span style="color:#888;font-weight:400">(14 ימים, כל עמודה = יום)</span></summary>'+rows+'</details>';
+}
+// מי חוזר ומי נעלם: המספרים האחרים אומרים כמה נכנסו, זה אומר מי לא חזר ומתי מפסיקים
+function retentionHtml(R){
+  if(!R) return '';
+  const box=(v,l,sub,c)=>'<div style="background:#F4F3FB;border-radius:12px;padding:10px 8px;text-align:center"><div style="font-size:22px;font-weight:800;color:'+(c||'#1E1B4B')+'">'+v+'</div>'
+    +'<div style="font-size:11.5px;color:#5B5B76;font-weight:600">'+l+'</div>'+(sub?'<div style="font-size:10.5px;color:#8A88A8">'+sub+'</div>':'')+'</div>';
+  const cell=w=>!w?'<span style="color:#C7C5F0">–</span>':'<b style="color:'+(w.pct>=40?'#0F6B3E':w.pct>=20?'#8A5A00':'#B42318')+'">'+w.pct+'%</b><div style="font-size:10px;color:#8A88A8">'+w.n+'/'+w.of+'</div>';
+  const C=R.cohorts||[];
+  const cohort=C.length?'<div style="font-weight:600;margin:14px 0 6px">מי שנרשם בשבוע – עדיין פעיל אחרי:</div>'
+    +'<table style="width:100%;min-width:0;border:0;background:none;border-collapse:collapse;font-size:12.5px;table-layout:fixed">'
+    +'<tr style="color:#5B5B76;font-size:11px"><th style="text-align:start;padding:4px 3px">נרשמו בשבוע</th><th style="padding:4px 3px">כמה</th><th style="padding:4px 3px">אחרי שבוע</th><th style="padding:4px 3px">אחרי חודש</th></tr>'
+    +C.map(c=>'<tr style="border-top:1px solid #EEEDF7"><td style="padding:5px 3px">'+c.week.slice(5).split('-').reverse().join('/')+'</td>'
+      +'<td style="padding:5px 3px;text-align:center"><b>'+c.users+'</b></td><td style="padding:5px 3px;text-align:center">'+cell(c.w1)+'</td>'
+      +'<td style="padding:5px 3px;text-align:center">'+cell(c.w4)+'</td></tr>').join('')
+    +'</table><div style="font-size:11px;color:#999;margin-top:4px">"–" = עוד לא עברה מספיק זמן כדי לדעת.</div>':'';
+  const W=R.watch||[];
+  const who=u=>escA(u.name||'משתמש')+(u.tasks?'':' <span style="color:#B42318">· 0 משימות</span>')
+    +'<span style="color:#8A88A8;font-size:11px"> · '+(u.quiet==null?'לא נכנס מאז ההרשמה':'לא נכנס '+u.quiet+' ימים')+(u.days?' · היה פעיל '+u.days+' ימים':'')+'</span>';
+  return '<div style="font-weight:700;font-size:15px;margin:18px 0 6px">🔄 מי חוזר ומי נעלם</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">'
+    +box(R.core,'נאמנים','5+ ימים, נכנסו השבוע','#0F6B3E')
+    +box(R.atRisk,'מתחילים להיעלם','היו פעילים, שבוע בלי כניסה','#8A5A00')
+    +box(R.oneAndDone,'נרשמו ולא חזרו','אף פעם לא חזרו אחרי יום ההרשמה','#B42318')
+    +box(R.noTask,'בלי משימה אחת','נרשמו ולא הוסיפו כלום','#B42318')+'</div>'
+    +cohort
+    +'<details style="margin-top:12px;border:1.5px solid #E2E1F0;border-radius:14px;padding:4px 12px"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:8px 0">📞 שווה טלפון ('+W.length+')</summary>'
+    +'<div style="font-size:11.5px;color:#8A88A8;margin-bottom:6px">מי שהתחיל ונעלם, או נרשם ולא התחיל. אלה שהודעה אחת יכולה להחזיר.</div>'
+    +(W.length?W.map(u=>'<div style="padding:7px 0;border-bottom:1px solid #EEEDF7;font-size:13px">'+who(u)+'</div>').join('')
+      :'<div style="color:#888;font-size:12px">אין כרגע – כולם פעילים 👍</div>')
+    +'</details>';
 }
 // מי נכנס ומתי - 14 הימים האחרונים
 function activityHtml(days){
@@ -3739,7 +3775,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-03d';
+const APP_VERSION='2026-12-03e';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
