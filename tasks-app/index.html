@@ -2797,13 +2797,22 @@ async function showStats(tab){
   const plat={iphone:'אייפון',android:'אנדרואיד',desktop:'מחשב'};
   const since=j.trackingSince?j.trackingSince.split('-').reverse().join('/'):'היום';
   const V=j.visits||{total:0,today:0,d7:0,d30:0,todayNew:0,fromHome:0}, td=j.days[j.days.length-1]||{};
+  // מגמה: משתמשים חדשים בשבוע האחרון מול השבוע שלפניו
+  const nd=j.days.map(d=>d.newUsers||0), wkNew=nd.slice(-7).reduce((a,b)=>a+b,0), wkPrev=nd.slice(-14,-7).reduce((a,b)=>a+b,0);
+  const wkTrend = wkPrev||wkNew ? (wkNew>wkPrev?' <span style="color:#0F6B3E">▲</span>':wkNew<wkPrev?' <span style="color:#B42318">▼</span>':'') : '';
+  const DV=dependVerdict(j);
   body.innerHTML=
-    admTodoHtml(admAcc)+asOf+
-    grid([card('פעילים היום',td.active||0), card('פעילים השבוע',U.active7,'ב-30 יום: '+U.active30), card('משתמשים רשומים',U.total,'חדשים השבוע: '+U.new7)])
-    +dependHtml(j)
-    +retentionHtml(j.retention)
+    admTodoHtml(admAcc)+asOf
+    // שורה אחת שאומרת איפה הדברים עומדים, ואז המספרים שמסתכלים עליהם כל יום
+    +'<div style="background:'+DV[2]+';border-radius:14px;padding:11px 13px;margin-bottom:10px">'
+      +'<div style="font-weight:700;font-size:14.5px;color:'+DV[1]+'">'+DV[0]+'</div>'
+      +'<div style="font-size:12.5px;color:#5B5B76;margin-top:2px">'+U.total+' רשומים · '+U.active7+' פעילים השבוע · '+wkNew+' חדשים השבוע'+wkTrend+'</div></div>'
+    +'<div id="st-alert">'+admAlertHtml(j.retention)+'</div>'
+    +grid([card('פעילים היום',td.active||0), card('פעילים השבוע',U.active7,'ב-30 יום: '+U.active30), card('משתמשים רשומים',U.total,'חדשים היום: '+(td.newUsers||0)), card('משימות',S.tasksTotal,S.tasksOpen+' פתוחות')])
+    +admSec('💡','כמה האפליקציה חיונית',j.dependence?(j.dependence.stickiness+'% נכנסים ביום ממוצע · '+j.dependence.habit+' בהרגל קבוע'):'',dependHtml(j))
+    +admSec('🔄','מי חוזר ומי נעלם',j.retention?(j.retention.core+' נאמנים · '+j.retention.oneAndDone+' נרשמו ולא חזרו · '+(j.retention.watch||[]).length+' שווים הודעה'):'',retentionHtml(j.retention))
     +activityHtml(j.activity||[])
-    +'<details style="margin-top:14px;border:1.5px solid #E2E1F0;border-radius:14px;padding:4px 12px"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:8px 0">עוד נתונים</summary>'
+    +admSec('📈','גרפים, כניסות והתקנות',V.d7+' כניסות ב-7 ימים · '+I.installed+' התקינו למסך הבית',''
     +'<div style="font-weight:600;margin-bottom:6px">🔗 כניסות לקישור (גם בלי הרשמה)</div>'
     +grid([card('היום',V.today,'פעם ראשונה: '+V.todayNew), card('7 ימים',V.d7), card('30 ימים',V.d30), card('סה"כ מכשירים',V.total)])
     +'<div style="background:#F4F3FB;border-radius:10px;padding:8px 10px;margin-bottom:12px;font-size:13px"><b>היום:</b> פתחו '+(td.visitors||0)+' → נרשמו '+(td.newUsers||0)+' → התקינו '+(td.installs||0)+'</div>'
@@ -2812,8 +2821,7 @@ async function showStats(tab){
       card('משימות',S.tasksTotal,S.tasksOpen+' פתוחות · '+S.tasks30+' ב-30 יום'), card('הוספות בקול / בהקלדה',S.voice+' / '+S.typed,'מאז '+since+' · כולל משימות שנמחקו')])
     +'<div style="font-size:12px;color:#666;margin-bottom:6px">מכשירים: '+(Object.entries(I.platforms).map(([k,v])=>(plat[k]||k)+' '+v).join(' · ')||'—')+'</div>'
     +chart('כניסות לקישור ביום','visitors','#FF5A5F')+chart('משתמשים חדשים','newUsers','#217346')+chart('משימות שנוצרו','tasks','#E53935')
-    +'<div style="font-size:11px;color:#999;margin-top:10px">משתמשים חדשים ומשימות – כולל נתונים מלפני המדידה. פעילים, התקנות וקול/הקלדה – נאספים מ-'+since+'.</div>'
-    +'</details>';
+    +'<div style="font-size:11px;color:#999;margin-top:10px">משתמשים חדשים ומשימות – כולל נתונים מלפני המדידה. פעילים, התקנות וקול/הקלדה – נאספים מ-'+since+'.</div>');
   wbWire();
 }
 // הודעת החזרה: שליחה ידנית לאדם מהרשימה, והמתג של השליחה האוטומטית
@@ -2864,14 +2872,8 @@ function wbWire(){
   document.querySelectorAll('.wb-send').forEach(b=>{ b.onclick=()=>wbAsk(b); });
   const on=document.getElementById('wb-on'), days=document.getElementById('wb-days'), sh=document.getElementById('wb-shabbat');
   if(!on) return;
-  const DAYS=['ראשון','שני','שלישי','רביעי','חמישי'];
-  const showNext=c=>{ const n=document.getElementById('wb-next'); if(!n) return;
-    if(!c||c.on===false){ n.textContent=''; return; }
-    const p=c.plan, wk=(()=>{const d=new Date(); const k=new Date(d.getTime()-d.getDay()*864e5); return k.toISOString().slice(0,10);})();
-    n.textContent = (p&&p.week===wk&&DAYS[p.day]) ? '📅 השליחה השבוע: יום '+DAYS[p.day] : '📅 יום השליחה ייבחר אוטומטית בתחילת השבוע';
-  };
-  wbApi('cfg').then(c=>{ if(!c||!c.ok) return; on.checked=c.on!==false; days.value=String(c.days||10); sh.checked=!!c.shabbat; showNext(c); });
-  const save=async()=>{ const r=await wbApi('cfg',{on:on.checked,days:Number(days.value),shabbat:sh.checked}); showNext(r); showToast(r&&r.ok?'נשמר ✓':'שגיאה'); };
+  wbApi('cfg').then(c=>{ if(!c||!c.ok) return; on.checked=c.on!==false; days.value=String(c.days||10); sh.checked=!!c.shabbat; });
+  const save=async()=>{ const r=await wbApi('cfg',{on:on.checked,days:Number(days.value),shabbat:sh.checked}); showToast(r&&r.ok?'נשמר ✓':'שגיאה'); };
   on.onchange=save; days.onchange=save; sh.onchange=save;
 }
 // אימות בעלים לפני ניהול: כפתור Google, השרת בודק שזה ranizik@gmail.com ומחזיר כניסה עם הרשאת ניהול
@@ -2905,9 +2907,15 @@ async function onAdminCredential(resp){
 }
 
 // כמה האפליקציה חיונית: מדדי תלות, אחוז שימוש יומי, ומשימות לכל משתמש ביום
+// שורת השורה-התחתונה של הפאנל: איפה האפליקציה עומדת, בצבע שמתאים
+function dependVerdict(j){
+  const D=j.dependence; if(!D) return ['אין עדיין מספיק נתונים','#5B5B76','#F4F3FB'];
+  const l=D.stickiness>=50?['גבוה מאוד – האפליקציה הפכה להרגל','#0F6B3E']:D.stickiness>=20?['טוב – חוזרים אליה באופן קבוע','#8A5A00']:['נמוך – עדיין לא הרגל יומי','#B42318'];
+  const bg = D.stickiness>=50?'#ECFDF3':D.stickiness>=20?'#F4F3FB':'#FFF6E8';
+  return [l[0],l[1],bg];
+}
 function dependHtml(j){
   const D=j.dependence, P=j.pct||[], U=j.perUser||[]; if(!D) return '';
-  const lvl=D.stickiness>=50?['גבוה מאוד – האפליקציה הפכה להרגל','#0F6B3E']:D.stickiness>=20?['טוב – חוזרים אליה באופן קבוע','#8A5A00']:['נמוך – עדיין לא הרגל יומי','#B42318'];
   const box=(v,l,sub)=>'<div style="background:#F4F3FB;border-radius:12px;padding:10px 8px;text-align:center"><div style="font-size:22px;font-weight:800;color:#1E1B4B">'+v+'</div><div style="font-size:12px;font-weight:600">'+l+'</div><div style="font-size:11px;color:#5B5B76">'+sub+'</div></div>';
   let c0=P.findIndex(d=>d.registered>0); if(c0<0) c0=P.length-7; c0=Math.max(0,Math.min(c0,P.length-7)); const PD=P.slice(c0);
   const pctChart='<div style="margin:14px 0 4px;font-weight:600">אחוז המשתמשים שנכנסו בכל יום</div>'
@@ -2923,14 +2931,45 @@ function dependHtml(j){
       +'<span style="font-size:12px;color:#5B5B76;white-space:nowrap">היום <b style="color:#1E1B4B">'+u.today+'</b> · שבוע <b style="color:#1E1B4B">'+u.d7+'</b> · '+u.perActiveDay+' ליום פעיל</span></div>'
       +bars(u.tasks)+'<div style="font-size:11px;color:#5B5B76;margin-top:2px">פעיל/ה '+u.activeDays+' מתוך 14 ימים</div></div>').join('')
     :'<div style="color:#888;font-size:12px">אין עדיין נתונים</div>';
-  return '<div style="font-weight:700;font-size:15px;margin:6px 0 6px">💡 כמה האפליקציה חיונית</div>'
-    +'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">'
+  return '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">'
     +box(D.stickiness+'%','נכנסים כל יום','מהפעילים בחודש, בממוצע')
     +box(D.habit+'/'+D.users,'הרגל קבוע','נכנסו 3+ ימים השבוע')
     +box(D.tasksPerActiveDay,'משימות ליום','למשתמש ביום שהוא פעיל')+'</div>'
-    +'<div style="font-size:12px;margin:6px 0 0;color:'+lvl[1]+';font-weight:600">'+lvl[0]+'</div>'
     +pctChart
     +'<details style="margin-top:14px;border:1.5px solid #E2E1F0;border-radius:14px;padding:4px 12px"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:8px 0">📝 משימות לפי משתמש <span style="color:#888;font-weight:400">(14 ימים, כל עמודה = יום)</span></summary>'+rows+'</details>';
+}
+// קטע מתקפל בפאנל: הכותרת מראה את השורה התחתונה, והפירוט נפתח רק כשרוצים אותו
+function admSec(icon,title,sum,html,open){
+  return '<details'+(open?' open':'')+' style="margin-top:8px;border:1.5px solid #E2E1F0;border-radius:14px;padding:2px 12px">'
+    +'<summary style="cursor:pointer;padding:10px 0;list-style:none;display:flex;align-items:center;gap:8px">'
+    +'<span style="font-size:17px">'+icon+'</span>'
+    +'<span style="flex:1;min-width:0"><span style="font-weight:700;font-size:14px;color:#1E1B4B">'+title+'</span>'
+    +(sum?'<span style="display:block;font-size:12px;color:#5B5B76;margin-top:1px">'+sum+'</span>':'')+'</span>'
+    +'<span style="color:#8A88A8;font-size:13px">הצג</span></summary>'
+    +'<div style="padding-bottom:10px">'+html+'</div></details>';
+}
+// מה דורש תשומת לב עכשיו - פניות, תקלות ומי שמתחיל להיעלם. מופיע רק כשיש משהו.
+function admAlertHtml(R){
+  const tk=(typeof admTk==='object'&&admTk)||null;
+  const items=[];
+  if(tk&&tk.ok){
+    const op=(tk.tickets||[]).filter(t=>t.status!=='closed').length;
+    const nw=(tk.tickets||[]).filter(t=>t.unreadAdmin).length;
+    if(nw) items.push(['🛟',nw+' '+(nw===1?'פנייה מחכה לתשובה':'פניות מחכות לתשובה'),'sup']);
+    else if(op) items.push(['🛟',op+' '+(op===1?'פנייה פתוחה':'פניות פתוחות'),'sup']);
+    const dg=(tk.diag||[]).length;
+    if(dg) items.push(['⚠️',dg+' '+(dg===1?'משתמש דיווח תקלה':'משתמשים דיווחו תקלות'),'sup']);
+  }
+  if(R&&R.atRisk) items.push(['🔄',R.atRisk+' מתחילים להיעלם','']);
+  if(R&&R.noTask) items.push(['🪫',R.noTask+' נרשמו בלי משימה אחת','']);
+  if(!items.length) return '<div style="background:#ECFDF3;border:1.5px solid #BBF7D0;border-radius:14px;padding:11px 13px;font-size:13.5px;color:#0F6B3E;font-weight:600;margin-bottom:10px">✓ הכול רגוע – אין פניות פתוחות ואין תקלות</div>';
+  return '<div style="background:#FFF6E8;border:1.5px solid #F5C77E;border-radius:14px;padding:9px 12px;margin-bottom:10px">'
+    +'<div style="font-size:12px;font-weight:700;color:#8A5A00;margin-bottom:4px">דורש תשומת לב</div>'
+    +items.map(([ic,tx,tab])=>'<div'+(tab?' onclick="admGo({tab:\''+tab+'\',user:\'\'})"':'')
+      +' style="display:flex;align-items:center;gap:7px;padding:5px 0'+(tab?';cursor:pointer':'')+'">'
+      +'<span style="font-size:15px;flex:none">'+ic+'</span><span style="flex:1;font-size:13.5px;color:#1E1B4B">'+tx+'</span>'
+      +(tab?'<span style="color:#8A88A8;font-size:13px;flex:none">←</span>':'')+'</div>').join('')
+    +'</div>';
 }
 // מי חוזר ומי נעלם: המספרים האחרים אומרים כמה נכנסו, זה אומר מי לא חזר ומתי מפסיקים
 function retentionHtml(R){
@@ -2956,8 +2995,7 @@ function retentionHtml(R){
       : '<button type="button" class="wb-send" data-uid="'+escA(u.uid)+'" data-name="'+escA(u.name||'משתמש')+'" style="flex:none;height:30px;padding:0 12px;border-radius:999px;border:0;background:#1E1B4B;color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">'
         +(u.sent?'שלח שוב':'שלח תזכורת')+'</button>'
         +(u.sent?'<span style="font-size:11px;color:#8A88A8;white-space:nowrap">נשלח '+ago(u.sent)+'</span>':'');
-  return '<div style="font-weight:700;font-size:15px;margin:18px 0 6px">🔄 מי חוזר ומי נעלם</div>'
-    +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">'
+  return '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">'
     +box(R.core,'נאמנים','5+ ימים, נכנסו השבוע','#0F6B3E')
     +box(R.atRisk,'מתחילים להיעלם','היו פעילים, שבוע בלי כניסה','#8A5A00')
     +box(R.oneAndDone,'נרשמו ולא חזרו','אף פעם לא חזרו אחרי יום ההרשמה','#B42318')
@@ -2971,20 +3009,19 @@ function retentionHtml(R){
     +'<div style="border-top:1px solid #EEEDF7;margin-top:8px;padding-top:8px">'
     +'<label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="wb-on" style="width:18px;height:18px;margin:0"> <span>לשלוח תזכורת אוטומטית למי שלא נכנס</span></label>'
     +'<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;color:#5B5B76">אחרי <select id="wb-days" style="width:auto;margin:0;padding:4px 8px"><option value="7">7 ימים</option><option value="10">10 ימים</option><option value="14">14 ימים</option><option value="21">21 ימים</option><option value="30">30 ימים</option></select> בלי כניסה</div>'
-    +'<div id="wb-next" style="font-size:12.5px;color:#1E1B4B;margin-top:6px;font-weight:600"></div>'
     +'<label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin-top:6px;cursor:pointer"><input type="checkbox" id="wb-shabbat" style="width:16px;height:16px;margin:0"> <span>לשלוח גם בשישי–שבת</span></label>'
-    +'<div style="font-size:11px;color:#8A88A8;margin-top:4px">פעם בשבוע בלבד, ביום מתחלף בין ראשון לחמישי, ב-10:00 <b>לפי השעה אצל המשתמש</b> (גם למי שבחו"ל). לכל היותר פעמיים לאדם, עם 30 יום ביניהן. ההודעה מכילה רק את המשימות שלו.</div></div>'
+    +'<div style="font-size:11px;color:#8A88A8;margin-top:4px">נשלח ב-10:00 <b>לפי השעה אצל המשתמש</b> (גם למי שבחו"ל). לכל היותר פעמיים לאדם, עם 30 יום ביניהן. ההודעה מכילה רק את המשימות שלו.</div></div>'
     +'</details>';
 }
 // מי נכנס ומתי - 14 הימים האחרונים
 function activityHtml(days){
   const dayName=k=>{ const [y,m,d]=k.split('-').map(Number), dt=new Date(y,m-1,d), t=new Date(); t.setHours(0,0,0,0);
     const diff=Math.round((t-dt)/864e5); return diff===0?'היום':diff===1?'אתמול':dt.toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'numeric'}); };
-  return '<details style="margin-top:14px;border:1.5px solid #E2E1F0;border-radius:14px;padding:4px 12px"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:8px 0">🕒 מי נכנס ומתי <span style="color:#888;font-weight:400">(14 ימים אחרונים)</span></summary>'
+  return admSec('🕒','מי נכנס ומתי',(days.length?days.length+' ימים אחרונים':'אין כניסות'),''
     +(days.length?days.map(d=>'<div style="border:1.5px solid #E2E1F0;border-radius:12px;padding:8px 10px;margin-bottom:6px"><div style="font-weight:700;font-size:13px;margin-bottom:4px">'+dayName(d.day)+' · '+d.people.length+' משתמשים</div>'
       +'<div style="display:flex;flex-wrap:wrap;gap:6px">'+d.people.map(p=>'<span style="background:#F4F3FB;border-radius:999px;padding:3px 10px;font-size:12px">'+escA(p.name||'משתמש')+(p.at?' <b style="color:#1E1B4B">'+fmtT(p.at)+'</b>':'')+'</span>').join('')+'</div></div>').join('')
       :'<div style="color:#888;font-size:12px">אין כניסות ב-14 הימים האחרונים</div>')
-    +'<div style="font-size:11px;color:#999;margin:4px 0 8px">השעה = הכניסה האחרונה באותו יום.</div></details>';
+    +'<div style="font-size:11px;color:#999;margin:4px 0 8px">השעה = הכניסה האחרונה באותו יום.</div>');
 }
 
 // ── התקנה לטלפון בקיצור: לחיצה אחת באנדרואיד, הנחיה עם חץ באייפון, ואחרי ההתקנה – לחיצה אחת להתראות ──
@@ -3851,7 +3888,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-04b';
+const APP_VERSION='2026-12-04a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
