@@ -362,11 +362,11 @@ test('ניהול: הכתובת /admin מנותבת לדף', () => {
   assert.ok(/RewriteRule \^admin\/\?\$ \/admin\.html/.test(ht), 'יש ניתוב ל-/admin');
 });
 
-test('אפליקציה: קיצור הניהול מוצג רק למי שיש לו הרשאת gadmin', () => {
-  assert.ok(/id="adm-btn"/.test(html), 'הכפתור קיים');
-  assert.ok(/id="adm-btn"[^>]*style="display:none"/.test(html), 'מוסתר כברירת מחדל');
+test('אפליקציה: קיצור הניהול מוביל ל-/admin ומוצג רק לפי הרשאת gadmin', () => {
+  assert.ok(/id="stats-btn"[^>]*onclick="location\.href='\/admin'"/.test(html), 'הכפתור מוביל לפאנל המלא');
+  assert.ok(/id="stats-btn"[^>]*style="display:none"/.test(html), 'מוסתר כברירת מחדל');
   assert.ok(/r\.claims&&r\.claims\.gadmin===true/.test(html), 'נחשף רק לפי ההרשאה מהשרת');
-  // ביציאה הוא חייב להיעלם
+  assert.ok(!/id="adm-btn"/.test(html), 'אין שני כפתורי ניהול');
   const out = html.slice(html.indexOf('function stopTasks('), html.indexOf('function stopTasks(') + 900);
-  assert.ok(/adm-btn/.test(out), 'מוסתר שוב כשמתנתקים');
+  assert.ok(/stats-btn/.test(out), 'מוסתר שוב כשמתנתקים');
 });
