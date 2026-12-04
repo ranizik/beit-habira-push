@@ -767,6 +767,97 @@ async function tkClose(uid,id){
   await load(true); drawSup(); bell();
 }
 
+
+// ── יומן פעולות ──
+const ACT_HE={'access.set':'שינוי מסלול/גישה','access.kind':'סוג חשבון','access.config':'הגדרות מערכת',
+  'ticket.reply':'תשובה לפנייה','ticket.close':'סגירת פנייה','winback.send':'תזכורת החזרה','winback.cfg':'הגדרות תזכורת',
+  'user.delete':'מחיקת משתמש'};
+let lq={q:'',action:'',from:'',to:''};
+RENDER.log=async function(){
+  $('pgs').textContent='כל פעולת ניהול שבוצעה, עם מי ומתי';
+  $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
+  await drawLog();
+};
+async function drawLog(){
+  const body={q:lq.q,action:lq.action};
+  if(lq.from) body.from=new Date(lq.from+'T00:00:00').getTime();
+  if(lq.to) body.to=new Date(lq.to+'T23:59:59').getTime();
+  const r=await api('/tasks/admin/log',body);
+  if(!r||!r.ok){ $('pgbody').innerHTML='<div class="card"><div class="empty">'+esc((r&&r.error)||'לא ניתן לטעון')+'</div></div>'; return; }
+  const rows=r.rows||[];
+  const inp=(id,val,ph,type)=>'<input id="'+id+'" type="'+(type||'text')+'" value="'+esc(val||'')+'" placeholder="'+ph+'" style="border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:13.5px">';
+  $('pgbody').innerHTML=
+    '<div class="card" style="margin-bottom:13px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    +'<input id="l-q" value="'+esc(lq.q)+'" placeholder="חיפוש בטקסט החופשי" style="flex:1;min-width:180px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:inherit;font-size:13.5px">'
+    +'<select id="l-act" style="border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-family:inherit;font-size:13px;background:#fff">'
+      +'<option value="">כל הפעולות</option>'+(r.actions||[]).map(a=>'<option value="'+esc(a)+'"'+(a===lq.action?' selected':'')+'>'+esc(ACT_HE[a]||a)+'</option>').join('')+'</select>'
+    +'<span class="muted">מ־</span>'+inp('l-from',lq.from,'','date')
+    +'<span class="muted">עד</span>'+inp('l-to',lq.to,'','date')
+    +'<button class="btn g" id="l-clear">נקה</button>'
+    +'</div><div class="muted" style="margin-top:8px">'+nf(rows.length)+' רשומות'+(r.total>rows.length?' מתוך '+nf(r.total):'')+'</div></div>'
+    +'<div class="card" style="padding:6px 10px">'
+    +(rows.length?'<table class="tb"><thead><tr><th>מתי</th><th>פעולה</th><th>על מי</th><th>פרטים</th></tr></thead><tbody>'
+      +rows.map(x=>'<tr><td class="muted" style="white-space:nowrap">'+dtstr(x.at)+'</td>'
+        +'<td><span class="tag '+(x.action==='user.delete'?'t-bad':'t-nu')+'">'+esc(ACT_HE[x.action]||x.action)+'</span></td>'
+        +'<td>'+(x.uid?'<button class="btn g" style="padding:4px 9px;font-size:12px" onclick="openUser(\''+esc(x.uid)+'\')">'+esc(x.name||x.uid)+'</button>':'<span class="muted">—</span>')+'</td>'
+        +'<td>'+esc(x.detail||'')+'</td></tr>').join('')+'</tbody></table>'
+      :'<div class="empty">אין רשומות שמתאימות לסינון</div>')+'</div>';
+  const go=()=>{ lq.q=$('l-q').value; lq.action=$('l-act').value; lq.from=$('l-from').value; lq.to=$('l-to').value; drawLog(); };
+  $('l-q').onchange=go; $('l-act').onchange=go; $('l-from').onchange=go; $('l-to').onchange=go;
+  $('l-clear').onclick=()=>{ lq={q:'',action:'',from:'',to:''}; drawLog(); };
+}
+
+// ── הגדרות מערכת ──
+RENDER.cfg=async function(){
+  $('pgs').textContent='גיבויים, תזכורות ופרטי יצירת קשר';
+  $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
+  await load();
+  const [bk,wb]=await Promise.all([api('/tasks/backup/list'),api('/tasks/winback/cfg')]);
+  const c=(D.acc||{}).config||{};
+  const days=(bk&&bk.days)||(bk&&bk.list)||[];
+  const last=days[0]||null;
+  const DAYS=['ראשון','שני','שלישי','רביעי','חמישי'];
+  const wkKey=(()=>{const d=new Date();return new Date(d.getTime()-d.getDay()*864e5).toISOString().slice(0,10);})();
+  const nextDay=(wb&&wb.plan&&wb.plan.week===wkKey&&DAYS[wb.plan.day])?('יום '+DAYS[wb.plan.day]):'ייבחר בתחילת השבוע';
+  const fresh=last&&(Date.now()-(last.at||0)<36*3600e3);
+
+  $('pgbody').innerHTML=
+    '<div class="grid g2" style="margin-bottom:13px">'
+    +'<div class="card"><h3>💾 גיבויים</h3><div class="sub">גיבוי יומי אוטומטי של כל הנתונים</div>'
+      +(last?'<div style="display:flex;align-items:center;gap:9px;margin-bottom:8px">'
+        +'<span class="tag '+(fresh?'t-ok':'t-bad')+'">'+(fresh?'תקין':'ישן מדי')+'</span>'
+        +'<span>הגיבוי האחרון: <b>'+esc(last.day||'')+'</b> · '+dtstr(last.at)+'</span></div>'
+        +'<div class="muted">'+(last.bytes?Math.round(last.bytes/1024)+'KB':'')+(last.counts?' · '+Object.entries(last.counts).map(([k,v])=>k+': '+v).join(' · '):'')+'</div>'
+        +'<table class="tb" style="margin-top:10px"><tbody>'+days.slice(0,8).map(d=>'<tr><td>'+esc(d.day||'')+'</td>'
+          +'<td class="muted">'+dtstr(d.at)+'</td><td class="muted">'+(d.bytes?Math.round(d.bytes/1024)+'KB':'')+'</td></tr>').join('')+'</tbody></table>'
+        :'<div class="empty">אין עדיין גיבויים</div>')
+      +'<button class="btn p" style="margin-top:12px" id="bk-now">גבה עכשיו</button> <span class="muted" id="bk-msg"></span></div>'
+    +'<div class="card"><h3>💬 תזכורת החזרה אוטומטית</h3><div class="sub">למי שלא נכנס הרבה זמן</div>'
+      +'<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer;margin-bottom:8px">'
+      +'<input type="checkbox" id="wb-on" style="width:18px;height:18px"'+((wb&&wb.on)?' checked':'')+'> לשלוח תזכורת אוטומטית</label>'
+      +'<div style="display:flex;align-items:center;gap:7px;font-size:13.5px">אחרי '
+      +'<select id="wb-days" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-family:inherit">'
+      +[7,10,14,21,30].map(n=>'<option value="'+n+'"'+(((wb&&wb.days)||10)===n?' selected':'')+'>'+n+' ימים</option>').join('')+'</select> בלי כניסה</div>'
+      +'<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer;margin-top:8px">'
+      +'<input type="checkbox" id="wb-shabbat" style="width:17px;height:17px"'+((wb&&wb.shabbat)?' checked':'')+'> לשלוח גם בשישי–שבת</label>'
+      +'<div style="margin-top:10px;font-size:13px"><b>📅 השליחה השבוע:</b> '+esc(nextDay)+'</div>'
+      +'<div class="muted" style="margin-top:4px">פעם בשבוע, ביום מתחלף בין ראשון לחמישי, ב-10:00 לפי השעה של כל משתמש. לכל היותר פעמיים לאדם.</div>'
+      +'<span class="muted" id="wb-msg"></span></div>'
+    +'</div>'
+    +'<div class="card"><h3>☎️ פרטי יצירת קשר</h3><div class="sub">המספר שמוצג ללקוחות באפליקציה</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    +'<input id="c-contact" value="'+esc(c.contact||'')+'" style="border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:inherit;font-size:14px;direction:ltr;text-align:start">'
+    +'<button class="btn p" id="c-save">שמור</button><span class="muted" id="c-msg"></span></div></div>';
+
+  $('bk-now').onclick=async()=>{ $('bk-msg').textContent='מגבה...'; const r=await api('/tasks/backup/now');
+    $('bk-msg').textContent=(r&&r.ok)?'הגיבוי הושלם ✓':((r&&r.error)||'נכשל'); if(r&&r.ok) RENDER.cfg(); };
+  const saveWb=async()=>{ const r=await api('/tasks/winback/cfg',{on:$('wb-on').checked,days:Number($('wb-days').value),shabbat:$('wb-shabbat').checked});
+    $('wb-msg').textContent=(r&&r.ok)?'נשמר ✓':'שגיאה'; };
+  $('wb-on').onchange=saveWb; $('wb-days').onchange=saveWb; $('wb-shabbat').onchange=saveWb;
+  $('c-save').onclick=async()=>{ $('c-msg').textContent='שומר...'; const r=await api('/tasks/access/config',{contact:$('c-contact').value});
+    $('c-msg').textContent=(r&&r.ok!==false)?'נשמר ✓':((r&&r.error)||'שגיאה'); await load(true); };
+};
+
 // ── אימות: רק מה שהשרת מאשר ──
 function gsiSetup(tries){
   tries=tries||0;
