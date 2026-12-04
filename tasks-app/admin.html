@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<!--
+  תכל׳ס – פאנל ניהול
+  © 2026 רני איציק. כל הזכויות שמורות.
+
+  דף נפרד לחלוטין מהאפליקציה: לקוחות רגילים לא מורידים אותו ולא רואים אותו.
+  אבטחה: אין כאן שום נתון מוטמע. כל מספר מגיע מקריאה לשרת שמאמתת מחדש את הטוקן
+  מול גוגל ובודקת הרשאת gadmin. שינוי משתנה בדפדפן לא פותח כלום.
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#111827"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>תכל׳ס · ניהול</title>
+<link rel="icon" href="icon-v3-192.png"/>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<style>
+:root{
+  --bg:#F5F6FA; --card:#fff; --line:#E6E7F0; --ink:#111827; --mut:#6B7280;
+  --side:#111827; --side2:#1B2435; --brand:#2563EB; --ok:#10B981; --warn:#F59E0B; --bad:#EF4444;
+  --r:16px; --sh:0 1px 3px rgba(17,24,39,.06),0 8px 24px rgba(17,24,39,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Rubik,Arial,sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
+button{font-family:inherit}
+#gate,#app{display:none}
+
+/* ── שער: נטען קודם, ונעלם רק אחרי שהשרת אישר ── */
+#boot,#gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
+.gatebox{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:26px 22px;max-width:380px;width:100%;text-align:center}
+.gatebox h1{font-size:19px;margin:10px 0 6px}
+.gatebox p{font-size:14px;color:var(--mut);line-height:1.6;margin:0 0 16px}
+.spin{width:30px;height:30px;border:3px solid #E6E7F0;border-top-color:var(--brand);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+#gsi{display:flex;justify-content:center;min-height:44px}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
+.lnk{display:inline-block;margin-top:14px;font-size:13px;color:var(--mut);text-decoration:none}
+
+/* ── שלד ── */
+#app{min-height:100dvh}
+.wrap{display:flex;min-height:100dvh}
+.side{width:234px;flex:none;background:var(--side);color:#fff;display:flex;flex-direction:column;padding:16px 12px;position:sticky;top:0;height:100dvh}
+.brand{display:flex;align-items:center;gap:9px;padding:6px 8px 16px}
+.brand img{width:34px;height:34px;border-radius:9px}
+.brand b{font-size:17px;letter-spacing:-.2px}
+.brand span{display:block;font-size:11px;color:#9AA4B8;font-weight:400}
+.nav{display:flex;flex-direction:column;gap:3px;flex:1}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;color:#C7CEDB;font-size:14.5px;padding:11px 12px;border-radius:11px;cursor:pointer;position:relative}
+.nav button:hover{background:var(--side2);color:#fff}
+.nav button[aria-current="true"]{background:var(--brand);color:#fff;font-weight:700}
+.nav .ic{width:20px;text-align:center;font-size:16px}
+.nav .sm{display:none}
+.nav .dot{margin-inline-start:auto;background:var(--bad);color:#fff;font-size:11px;font-weight:800;min-width:19px;height:19px;line-height:19px;border-radius:10px;padding:0 5px;text-align:center}
+.sideft{border-top:1px solid #253044;padding-top:10px;font-size:11.5px;color:#7C879B;line-height:1.6}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:11px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.top .who{display:flex;align-items:center;gap:9px;min-width:0}
+.top .av{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.top .nm{font-weight:700;font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .rl{font-size:11.5px;color:var(--mut);display:flex;align-items:center;gap:5px}
+.top .live{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+.top .sp{flex:1}
+.tbtn{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:16px;position:relative}
+.tbtn .dot{position:absolute;top:-5px;inset-inline-end:-5px;background:var(--bad);color:#fff;font-size:10.5px;font-weight:800;min-width:18px;height:18px;line-height:18px;border-radius:9px;padding:0 4px}
+.body{padding:18px;flex:1}
+h2.pg{font-size:20px;margin:0 0 3px}
+p.pgs{font-size:13.5px;color:var(--mut);margin:0 0 16px}
+.ph{background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:30px 18px;text-align:center;color:var(--mut);font-size:14px}
+
+/* ── נייד: הסרגל הופך לפס תחתון ── */
+@media (max-width:760px){
+  .wrap{flex-direction:column}
+  .side{position:fixed;inset:auto 0 0 0;width:auto;height:auto;flex-direction:row;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:20;overflow-x:auto}
+  .brand,.sideft{display:none}
+  .nav{flex-direction:row;gap:2px}
+  .nav button{flex-direction:column;gap:2px;font-size:10.5px;padding:7px 4px;min-width:62px;text-align:center;justify-content:center}
+  .nav .ic{font-size:18px}
+  .nav .lg{display:none}
+  .nav .sm{display:inline}
+  .nav .dot{position:absolute;top:2px;inset-inline-end:8px;margin:0}
+  .body{padding:14px 14px 86px}
+  .top{padding:9px 14px}
+}
+</style>
+</head>
+<body>
+
+<div id="boot"><div class="gatebox"><div class="spin"></div><p style="margin-top:14px">בודק הרשאה...</p></div></div>
+
+<div id="gate"><div class="gatebox">
+  <div style="font-size:38px">🔐</div>
+  <h1>אזור ניהול</h1>
+  <p id="gate-msg">הכניסה מוגבלת לחשבון הגוגל של בעל העסק בלבד.</p>
+  <div id="gsi">טוען...</div>
+  <div class="err" id="gate-err"></div>
+  <a class="lnk" href="/">← חזרה לאפליקציה</a>
+</div></div>
+
+<div id="app"><div class="wrap">
+  <aside class="side">
+    <div class="brand"><img src="icon-v3-192.png" alt=""><div><b>תכל׳ס</b><span>פאנל ניהול</span></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sideft">מחובר כבעל העסק<br><span id="ft-mail"></span></div>
+  </aside>
+  <main class="main">
+    <header class="top">
+      <div class="who"><div class="av" id="av">ר</div>
+        <div><div class="nm" id="nm">—</div><div class="rl"><span class="live"></span> מנהל ראשי</div></div></div>
+      <div class="sp"></div>
+      <button class="tbtn" id="bell" title="התראות">🔔</button>
+      <button class="tbtn" id="out" title="יציאה">⎋</button>
+    </header>
+    <div class="body" id="page"></div>
+  </main>
+</div></div>
+
+<script>
+'use strict';
+// ── תשתית משותפת עם האפליקציה: אותה התחברות, אותו שרת ──
+const STAFF_API='https://beit-habira-api.onrender.com';
+const GCAL_CLIENT_ID='895106923239-7ctgh1gc0je4pah4egj0t8h2ajapo95c.apps.googleusercontent.com';
+const APP=firebase.initializeApp({
+  apiKey:"AIzaSyA1Pq3qi361K9xDwv6v4Q44d_nLgpZBtRs",
+  authDomain:/tachlesapps\.com$/i.test(location.hostname)?"tachlesapps.com":"beit-habira.com",
+  databaseURL:"https://orders-app-78c0f-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"orders-app-78c0f",
+  storageBucket:"orders-app-78c0f.firebasestorage.app",
+  messagingSenderId:"1057881600020",
+  appId:"1:1057881600020:web:2deed7103137123f6d7701"
+},'staff-tasks');
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const view=k=>{ ['boot','gate','app'].forEach(x=>$(x).style.display=x===k?(x==='app'?'block':'flex'):'none'); };
+
+// ── כל קריאה לשרת נושאת טוקן טרי. השרת מאמת ובודק gadmin בעצמו, בכל פעם. ──
+async function api(path,body){
+  const u=APP.auth().currentUser; if(!u) return {ok:false,error:'לא מחובר'};
+  try{
+    const t=await u.getIdToken();
+    const r=await fetch(STAFF_API+path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify(body||{})});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401||r.status===403){ lock('ההרשאה פגה. התחבר שוב.'); return {ok:false,error:j.error||'אין הרשאה'}; }
+    return j;
+  }catch(e){ return {ok:false,error:'אין חיבור לשרת'}; }
+}
+// חסימה מיידית: מוחקים את המסך ומחזירים לשער, בלי להשאיר נתונים על המסך
+function lock(msg){
+  $('page').innerHTML=''; $('nav').innerHTML='';
+  $('gate-msg').textContent=msg||'הכניסה מוגבלת לחשבון הגוגל של בעל העסק בלבד.';
+  view('gate'); gsiSetup();
+}
+
+// ── מסכים (נבנים בשלבים הבאים) ──
+const PAGES=[
+  {k:'dash', ic:'▦', t:'לוח בקרה',        s:'בקרה'},
+  {k:'users',ic:'👥', t:'משתמשים',         s:'משתמשים'},
+  {k:'subs', ic:'💳', t:'מנויים ותשלומים', s:'מנויים'},
+  {k:'act',  ic:'📊', t:'פעילות',          s:'פעילות'},
+  {k:'sup',  ic:'🛟', t:'תמיכה ותקלות',    s:'תמיכה'},
+  {k:'log',  ic:'🧾', t:'יומן פעולות',      s:'יומן'},
+  {k:'cfg',  ic:'⚙️', t:'הגדרות מערכת',    s:'הגדרות'},
+];
+let page='dash';
+function drawNav(){
+  $('nav').innerHTML=PAGES.map(p=>'<button data-k="'+p.k+'" aria-current="'+(p.k===page)+'">'
+    +'<span class="ic">'+p.ic+'</span><span class="lg">'+p.t+'</span><span class="sm">'+p.s+'</span>'
+    +'<span class="dot" data-dot="'+p.k+'" style="display:none"></span></button>').join('');
+  $('nav').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>go(b.dataset.k));
+}
+function go(k){
+  page=PAGES.some(p=>p.k===k)?k:'dash';
+  try{ if(location.hash.slice(1)!==page) history.replaceState(null,'','#'+page); }catch(e){}
+  drawNav(); draw();
+}
+function draw(){
+  const p=PAGES.find(x=>x.k===page)||PAGES[0];
+  $('page').innerHTML='<h2 class="pg">'+p.t+'</h2><p class="pgs" id="pgs"></p><div id="pgbody"></div>';
+  (RENDER[page]||RENDER._)();
+}
+const RENDER={
+  _(){ $('pgbody').innerHTML='<div class="ph">המסך הזה ייבנה בשלב הבא.</div>'; },
+};
+
+// ── אימות: רק מה שהשרת מאשר ──
+function gsiSetup(tries){
+  tries=tries||0;
+  const host=$('gsi'); if(!host) return;
+  if(!(window.google&&google.accounts&&google.accounts.id)){ if(tries<40) return setTimeout(()=>gsiSetup(tries+1),250); host.textContent='לא ניתן לטעון את Google'; return; }
+  let nonce=''; try{ nonce=crypto.getRandomValues(new Uint32Array(4)).join('-'); localStorage.setItem('tasks_gsi_nonce',nonce); }catch(e){}
+  google.accounts.id.initialize({client_id:GCAL_CLIENT_ID,callback:onCred,ux_mode:'popup',auto_select:false,nonce});
+  host.textContent=''; google.accounts.id.renderButton(host,{theme:'filled_blue',size:'large',text:'continue_with',shape:'pill',locale:'he',width:260});
+}
+async function onCred(resp){
+  const e=$('gate-err'); e.style.color='var(--mut)'; e.textContent='מאמת מול השרת...';
+  try{
+    const r=await fetch(STAFF_API+'/tasks/admin/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:resp&&resp.credential})}).then(x=>x.json());
+    if(!r||!r.ok) throw new Error((r&&r.error)||'אין הרשאה');
+    await APP.auth().signInWithCustomToken(r.token);
+    await APP.auth().currentUser.getIdToken(true);
+    e.textContent='';
+  }catch(err){ e.style.color='var(--bad)'; e.textContent=err.message||'האימות נכשל'; }
+}
+
+APP.auth().onAuthStateChanged(async u=>{
+  if(!u) return lock();
+  let c={}; try{ c=(await u.getIdTokenResult()).claims||{}; }catch(e){}
+  // התנאי זהה לזה שבשרת. הוא לא פותח נתונים בעצמו - השרת בודק שוב בכל קריאה.
+  if(!(u.uid==='staff-tasks'&&c.gadmin===true)) return lock('החשבון הזה אינו חשבון הניהול.');
+  $('nm').textContent=u.displayName||'רני איציק';
+  $('av').textContent=(u.displayName||'ר').trim().charAt(0);
+  $('ft-mail').textContent=u.email||'';
+  view('app');
+  const h=(location.hash||'').slice(1);
+  go(PAGES.some(p=>p.k===h)?h:'dash');
+});
+$('out').onclick=async()=>{ try{ await APP.auth().signOut(); }catch(e){} lock('התנתקת.'); };
+$('bell').onclick=()=>go('sup');
+window.addEventListener('hashchange',()=>{ const h=(location.hash||'').slice(1); if(h&&h!==page) go(h); });
+view('boot');
+setTimeout(()=>{ if($('boot').style.display!=='none'&&!APP.auth().currentUser) lock(); },4000);
+</script>
+</body>
+</html>

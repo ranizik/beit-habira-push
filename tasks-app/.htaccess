@@ -26,7 +26,11 @@
 </FilesMatch>
 
 # ── דף הנחיתה: tachlesapps.com/v → v.html (נוסף 26-11-2026) ──
+# ── פאנל הניהול: tachlesapps.com/admin → admin.html (נוסף 04-12-2026) ──
+#    ההגנה האמיתית היא בשרת: כל נתון מגיע מקריאה שמאמתת טוקן גוגל והרשאת gadmin.
+#    הדף עצמו ריק מנתונים, ולכן אין בעיה שהוא נגיש.
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^v/?$ /v.html [L]
+    RewriteRule ^admin/?$ /admin.html [L]
 </IfModule>
