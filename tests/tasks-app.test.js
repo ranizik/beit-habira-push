@@ -328,3 +328,36 @@ test('בדיקת גרסה: הביטוי מוצא את הגרסה האמיתית 
     assert.equal(found[1], declared[1], 'הביטוי ' + src + ' מצא "' + found[1] + '" במקום את הגרסה');
   }
 });
+
+// ---------- פאנל הניהול (דף נפרד) ----------
+const ADMIN = fs.readFileSync(path.join(__dirname, '..', 'tasks-app', 'admin.html'), 'utf8');
+
+test('ניהול: הקוד תקין ואין בו תוכן של האפליקציה', () => {
+  const scripts = [...ADMIN.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(scripts.length, 'יש סקריפט בדף');
+  scripts.forEach((code, i) => { assert.doesNotThrow(() => new Function(code), 'שגיאת תחביר בסקריפט ' + i); });
+  assert.ok(/noindex/.test(ADMIN), 'הדף לא נכנס למנועי חיפוש');
+});
+
+test('ניהול: הדף נפתח רק למנהל, ולא מסתמך על הסתרה', () => {
+  // התנאי חייב להיות זהה לזה שבשרת: uid של בעל העסק + הרשאת gadmin
+  assert.ok(/u\.uid==='staff-tasks'\s*&&\s*c\.gadmin===true/.test(ADMIN), 'בדיקת ההרשאה בצד הלקוח קיימת');
+  // התוכן מוסתר עד שהאימות עבר
+  assert.ok(/#gate,#app\{display:none\}/.test(ADMIN), 'המסכים מוסתרים עד האימות');
+  // 401/403 מהשרת מחזיר מיד למסך נעול
+  assert.ok(/r\.status===401\|\|r\.status===403/.test(ADMIN) && /lock\(/.test(ADMIN), 'דחייה מהשרת נועלת את הדף');
+});
+
+test('ניהול: כל קריאה לשרת נושאת טוקן, חוץ מההתחברות עצמה', () => {
+  const calls = [...ADMIN.matchAll(/fetch\(STAFF_API\s*\+\s*([^,]+),\s*\{([\s\S]*?)\}\)/g)];
+  assert.ok(calls.length >= 2, 'נמצאו קריאות לשרת');
+  for (const [, url, opts] of calls) {
+    if (/admin\/google/.test(url)) continue;           // ההתחברות עצמה - עוד אין טוקן
+    assert.ok(/Authorization/.test(opts), 'קריאה בלי טוקן: ' + url.trim());
+  }
+});
+
+test('ניהול: הכתובת /admin מנותבת לדף', () => {
+  const ht = fs.readFileSync(path.join(__dirname, '..', 'tasks-app', '.htaccess'), 'utf8');
+  assert.ok(/RewriteRule \^admin\/\?\$ \/admin\.html/.test(ht), 'יש ניתוב ל-/admin');
+});
