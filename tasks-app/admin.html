@@ -73,6 +73,47 @@ h2.pg{font-size:20px;margin:0 0 3px}
 p.pgs{font-size:13.5px;color:var(--mut);margin:0 0 16px}
 .ph{background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:30px 18px;text-align:center;color:var(--mut);font-size:14px}
 
+
+/* ── רכיבי לוח ── */
+.grid{display:grid;gap:13px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:15px 16px;min-width:0}
+.card h3{font-size:14.5px;margin:0 0 2px;display:flex;align-items:center;gap:7px}
+.card .sub{font-size:12px;color:var(--mut);margin:0 0 10px}
+.kpi{position:relative;overflow:hidden}
+.kpi .lbl{font-size:12.5px;color:var(--mut);font-weight:600}
+.kpi .val{font-size:27px;font-weight:800;letter-spacing:-.6px;margin-top:2px;line-height:1.1}
+.kpi .chg{font-size:12px;font-weight:700;margin-top:3px}
+.kpi .ico{position:absolute;inset-block-start:14px;inset-inline-end:14px;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.kpi svg{display:block;width:100%;height:34px;margin-top:8px}
+.up{color:var(--ok)} .dn{color:var(--bad)} .flat{color:var(--mut)}
+.alert{background:#FEF2F2;border-color:#FECACA}
+.alert h3{color:#B91C1C}
+.arow{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid #FEE2E2;font-size:13.5px}
+.arow:first-of-type{border-top:0}
+.arow .n{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:11px;padding:10px 14px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.btn.p{background:var(--brand);color:#fff}
+.btn.d{background:var(--bad);color:#fff}
+.btn.g{background:#F3F4F6;color:var(--ink)}
+.btn.w{width:100%}
+.feed{display:flex;align-items:flex-start;gap:9px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.feed:first-of-type{border-top:0}
+.feed .t{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-space:nowrap}
+table.tb{width:100%;border-collapse:collapse;font-size:13px}
+table.tb th{text-align:start;font-size:11.5px;color:var(--mut);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.tb td{padding:9px 8px;border-bottom:1px solid #F1F2F7;vertical-align:middle}
+table.tb tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.t-ok{background:#ECFDF5;color:#047857} .t-wa{background:#FFFBEB;color:#B45309}
+.t-bad{background:#FEF2F2;color:#B91C1C} .t-nu{background:#F3F4F6;color:#4B5563}
+.lg-row{display:flex;gap:8px;align-items:center}
+.muted{color:var(--mut);font-size:12.5px}
+.empty{color:var(--mut);font-size:13px;padding:14px 0;text-align:center}
+@media (max-width:1100px){ .g4{grid-template-columns:repeat(2,minmax(0,1fr))} .g3{grid-template-columns:1fr} }
+@media (max-width:560px){ .g4,.g3,.g2{grid-template-columns:1fr} }
 /* ── נייד: הסרגל הופך לפס תחתון ── */
 @media (max-width:760px){
   .wrap{flex-direction:column}
@@ -157,6 +198,84 @@ function lock(msg){
   view('gate'); gsiSetup();
 }
 
+
+// ── נתונים: נטענים פעם אחת ומשותפים לכל המסכים ──
+const D={sum:null,acc:null,tk:null,log:null,at:0};
+let loading=null;
+async function load(force){
+  if(loading) return loading;
+  if(!force && D.sum && Date.now()-D.at<60000) return D;
+  loading=(async()=>{
+    const [s,a,t]=await Promise.all([api('/tasks/stats/summary'),api('/tasks/access/list'),api('/tasks/tickets/list')]);
+    if(s&&s.ok) D.sum=s; if(a&&a.ok) D.acc=a; if(t&&t.ok) D.tk=t;
+    D.at=Date.now(); loading=null; return D;
+  })();
+  return loading;
+}
+// ── עזרי תצוגה ──
+const nf=n=>(n==null?'—':Number(n).toLocaleString('he-IL'));
+const ils=n=>'₪'+Number(n||0).toLocaleString('he-IL');
+const dstr=ms=>!ms?'—':new Date(ms).toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'2-digit'});
+const dtstr=ms=>!ms?'—':new Date(ms).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const ago=ms=>{ if(!ms) return 'אף פעם'; const d=Math.floor((Date.now()-ms)/864e5);
+  if(d<=0){ const h=Math.floor((Date.now()-ms)/36e5); return h<1?'ממש עכשיו':'לפני '+h+' ש׳'; }
+  return d===1?'אתמול':'לפני '+d+' ימים'; };
+const pct=(a,b)=>!b?0:Math.round(a/b*100);
+function chg(now,prev){
+  if(prev==null||(!prev&&!now)) return '<span class="chg flat">—</span>';
+  if(!prev) return '<span class="chg up">▲ חדש</span>';
+  const p=Math.round((now-prev)/prev*100);
+  return '<span class="chg '+(p>0?'up':p<0?'dn':'flat')+'">'+(p>0?'▲ ':p<0?'▼ ':'')+Math.abs(p)+'% מול התקופה הקודמת</span>';
+}
+// גרף קו קטן בתוך כרטיס
+function spark(vals,color){
+  if(!vals||vals.length<2) return '';
+  const w=260,h=34,mx=Math.max(1,...vals),mn=Math.min(...vals);
+  const rng=Math.max(1,mx-mn);
+  const pt=i=>[ (i/(vals.length-1))*w, h-2-((vals[i]-mn)/rng)*(h-6) ];
+  const d=vals.map((v,i)=>{const[x,y]=pt(i);return (i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}).join(' ');
+  const area=d+' L'+w+' '+h+' L0 '+h+' Z';
+  const id='g'+Math.random().toString(36).slice(2,7);
+  return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true">'
+    +'<defs><linearGradient id="'+id+'" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="'+color+'" stop-opacity=".28"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>'
+    +'<path d="'+area+'" fill="url(#'+id+')"/><path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+// גרף קו גדול עם צירים
+function lineChart(days,key,color,label){
+  const w=560,h=190,pl=34,pb=22;
+  const v=days.map(d=>d[key]||0), mx=Math.max(1,...v);
+  const x=i=>pl+(i/Math.max(1,days.length-1))*(w-pl-6), y=n=>6+(1-n/mx)*(h-pb-10);
+  const d=v.map((n,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(n).toFixed(1)).join(' ');
+  const ticks=[0,Math.round(mx/2),mx];
+  const lab=i=>days[i].day.slice(5).split('-').reverse().join('/');
+  const every=Math.max(1,Math.ceil(days.length/6));
+  return '<svg viewBox="0 0 '+w+' '+h+'" style="width:100%;height:auto;display:block" role="img" aria-label="'+label+'">'
+    +ticks.map(t=>'<g><line x1="'+pl+'" x2="'+(w-6)+'" y1="'+y(t)+'" y2="'+y(t)+'" stroke="#EEF0F6"/>'
+      +'<text x="'+(w-2)+'" y="'+(y(t)+4)+'" font-size="10" fill="#9AA0AE" text-anchor="start" direction="ltr">'+t+'</text></g>').join('')
+    +'<path d="'+d+' L'+x(v.length-1)+' '+(h-pb)+' L'+pl+' '+(h-pb)+' Z" fill="'+color+'" opacity=".10"/>'
+    +'<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'
+    +days.map((dd,i)=>i%every?'':'<text x="'+x(i)+'" y="'+(h-6)+'" font-size="10" fill="#9AA0AE" text-anchor="middle" direction="ltr">'+lab(i)+'</text>').join('')
+    +'</svg>';
+}
+// טבעת התפלגות
+function donut(parts,total,center){
+  const R=52,C=2*Math.PI*R; let off=0;
+  const segs=parts.filter(p=>p.n>0).map(p=>{
+    const frac=total?p.n/total:0, len=frac*C;
+    const el='<circle cx="70" cy="70" r="'+R+'" fill="none" stroke="'+p.c+'" stroke-width="18" stroke-dasharray="'+len.toFixed(2)+' '+(C-len).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 70 70)"/>';
+    off+=len; return el;
+  }).join('');
+  return '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
+    +'<svg viewBox="0 0 140 140" style="width:140px;height:140px;flex:none">'
+    +'<circle cx="70" cy="70" r="'+R+'" fill="none" stroke="#F1F2F7" stroke-width="18"/>'+segs
+    +'<text x="70" y="66" text-anchor="middle" font-size="22" font-weight="800" fill="#111827">'+nf(total)+'</text>'
+    +'<text x="70" y="84" text-anchor="middle" font-size="11" fill="#6B7280">'+center+'</text></svg>'
+    +'<div style="flex:1;min-width:120px">'+parts.map(p=>'<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px">'
+      +'<span style="width:10px;height:10px;border-radius:3px;background:'+p.c+';flex:none"></span>'
+      +'<span style="flex:1">'+p.t+'</span><b>'+nf(p.n)+'</b>'
+      +'<span class="muted" style="width:42px;text-align:end">'+pct(p.n,total)+'%</span></div>').join('')+'</div></div>';
+}
+
 // ── מסכים (נבנים בשלבים הבאים) ──
 const PAGES=[
   {k:'dash', ic:'▦', t:'לוח בקרה',        s:'בקרה'},
@@ -182,11 +301,113 @@ function go(k){
 function draw(){
   const p=PAGES.find(x=>x.k===page)||PAGES[0];
   $('page').innerHTML='<h2 class="pg">'+p.t+'</h2><p class="pgs" id="pgs"></p><div id="pgbody"></div>';
-  (RENDER[page]||RENDER._)();
+  Promise.resolve((RENDER[page]||RENDER._)()).catch(e=>{ $('pgbody').innerHTML='<div class="card"><div class="empty">שגיאה בטעינת המסך: '+esc(e.message||e)+'</div></div>'; });
 }
 const RENDER={
   _(){ $('pgbody').innerHTML='<div class="ph">המסך הזה ייבנה בשלב הבא.</div>'; },
 };
+
+// ── מצב המערכת: מה מחכה לטיפול. משותף ללוח הבקרה ולפעמון ──
+function pending(){
+  const t=D.tk||{}, r=(D.sum||{}).retention||{}, a=(D.acc||{}).users||[];
+  const un=(t.tickets||[]).filter(x=>x.unreadAdmin).length;
+  const op=(t.tickets||[]).filter(x=>x.status!=='closed').length;
+  const dg=(t.diag||[]).length;
+  const ap=a.filter(u=>u.pending).length;
+  const items=[];
+  if(ap) items.push({ic:'🙋',t:ap+' '+(ap===1?'בקשת גישה ממתינה':'בקשות גישה ממתינות'),go:'users',c:'#B45309'});
+  if(un) items.push({ic:'🛟',t:un+' '+(un===1?'פנייה מחכה לתשובה':'פניות מחכות לתשובה'),go:'sup',c:'#B91C1C'});
+  else if(op) items.push({ic:'🛟',t:op+' '+(op===1?'פנייה פתוחה':'פניות פתוחות'),go:'sup',c:'#B45309'});
+  if(dg) items.push({ic:'⚠️',t:dg+' '+(dg===1?'משתמש דיווח תקלה':'משתמשים דיווחו תקלות'),go:'sup',c:'#B45309'});
+  if(r.atRisk) items.push({ic:'🔄',t:r.atRisk+' מתחילים להיעלם',go:'act',c:'#B45309'});
+  if(r.noTask) items.push({ic:'🪫',t:r.noTask+' נרשמו בלי משימה אחת',go:'act',c:'#B45309'});
+  return {items,count:un+dg+ap};
+}
+function bell(){ const n=pending().count; const b=$('bell');
+  b.innerHTML='🔔'+(n?'<span class="dot">'+(n>9?'9+':n)+'</span>':'');
+  const d=document.querySelector('[data-dot="sup"]'); if(d){ const t=D.tk||{}; const k=(t.tickets||[]).filter(x=>x.unreadAdmin).length+(t.diag||[]).length;
+    d.textContent=k>9?'9+':k; d.style.display=k?'':'none'; }
+}
+// ── לוח בקרה ──
+RENDER.dash=async function(){
+  $('pgs').textContent='תמונת מצב של תכל׳ס';
+  $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
+  await load();
+  const s=D.sum||{}, U=s.users||{}, G=s.usage||{}, V=s.visits||{}, I=s.installs||{}, days=s.days||[], A=(D.acc||{}).users||[], cfg=(D.acc||{}).config||{};
+  bell();
+  const td=days[days.length-1]||{};
+  const sum=(arr,k,n)=>arr.slice(-n).reduce((a,d)=>a+(d[k]||0),0);
+  const prev=(arr,k,n)=>arr.slice(-2*n,-n).reduce((a,d)=>a+(d[k]||0),0);
+  // משתמשים מצטברים לגרף הצמיחה
+  let run=Math.max(0,(U.total||0)-sum(days,'newUsers',days.length));
+  const growth=days.map(d=>({day:d.day,total:(run+=(d.newUsers||0))}));
+  // הכנסות: מה שהתקבל בפועל מול צפי לפי מסלולים - שני מספרים נפרדים, לא מעורבבים
+  const paying=A.filter(u=>!u.locked&&(u.plan==='paid'||u.plan==='year'));
+  const mrr=paying.reduce((a,u)=>a+(Number(u.price)||0),0);
+  const got=0; // אין סליקה מחוברת - אין תשלום שהתקבל דרך המערכת
+  const kpi=(lbl,val,ic,bg,chgHtml,sparkVals,color)=>'<div class="card kpi"><div class="ico" style="background:'+bg+'">'+ic+'</div>'
+    +'<div class="lbl">'+lbl+'</div><div class="val">'+val+'</div>'+(chgHtml||'')+(sparkVals?spark(sparkVals,color):'')+'</div>';
+  const plans=[
+    {t:'מנוי שנתי',n:A.filter(u=>u.plan==='year').length,c:'#2563EB'},
+    {t:'מנוי חודשי',n:A.filter(u=>u.plan==='paid').length,c:'#10B981'},
+    {t:'תקופת ניסיון',n:A.filter(u=>u.plan==='trial').length,c:'#F59E0B'},
+    {t:'חינם לתמיד',n:A.filter(u=>u.plan==='free').length,c:'#A78BFA'},
+  ];
+  const P=pending();
+  const recent=A.slice().sort((a,b)=>(b.joined||0)-(a.joined||0)).slice(0,6);
+  const feedDays=(s.activity||[]).slice(-3).reverse();
+  const feed=[];
+  feedDays.forEach(d=>(d.people||[]).slice().reverse().forEach(p=>{ if(feed.length<7) feed.push({n:esc(p.name||'משתמש'),t:(d.day===days[days.length-1]?.day?'היום ':'')+esc(p.at||''),ic:'👤'}); }));
+
+  $('pgbody').innerHTML=
+    '<div class="grid g4" style="margin-bottom:13px">'
+    + kpi('משתמשים רשומים',nf(U.total),'👥','#EFF6FF',chg(U.new7,U.new30-U.new7?Math.round((U.new30-U.new7)/3):null),growth.map(g=>g.total),'#2563EB')
+    + kpi('פעילים השבוע',nf(U.active7),'⚡','#FFF7ED',chg(sum(days,'active',7),prev(days,'active',7)),days.map(d=>d.active||0),'#F59E0B')
+    + kpi('משימות שנוצרו',nf(G.tasksTotal),'✅','#ECFDF5','<span class="chg flat">'+nf(G.tasksOpen)+' פתוחות כרגע</span>',days.map(d=>d.tasks||0),'#10B981')
+    + kpi('הכנסות שהתקבלו',ils(got),'💳','#F5F3FF','<span class="chg flat">צפי לפי מסלולים: '+ils(mrr)+' לחודש</span>')
+    +'</div>'
+
+    +'<div class="grid g3" style="margin-bottom:13px">'
+    +'<div class="card" style="grid-column:span 2"><h3>📈 צמיחת משתמשים</h3><div class="sub">'+days.length+' ימים אחרונים · '+nf(U.new7)+' נרשמו השבוע</div>'
+      +(days.length>1?lineChart(growth,'total','#2563EB','צמיחת משתמשים'):'<div class="empty">אין עדיין מספיק ימים</div>')+'</div>'
+    +'<div class="card"><h3>🧩 התפלגות מסלולים</h3><div class="sub">מתוך '+nf(A.length)+' משתמשים</div>'
+      +donut(plans,A.length,'משתמשים')+'</div>'
+    +'</div>'
+
+    +'<div class="grid g3">'
+    +'<div class="card'+(P.items.length?' alert':'')+'"><h3>'+(P.items.length?'⚠️ דורשים טיפול ('+P.items.length+')':'✓ הכול רגוע')+'</h3>'
+      +(P.items.length?P.items.map(i=>'<div class="arow"><span>'+i.ic+'</span><span class="n">'+i.t+'</span>'
+          +'<button class="btn g" style="padding:5px 10px;font-size:12px" onclick="go(\''+i.go+'\')">פתח</button></div>').join('')
+          +'<button class="btn d w" style="margin-top:10px" onclick="go(\'sup\')">צפה בכל ההתראות ←</button>'
+        :'<div class="empty">אין פניות פתוחות, אין תקלות ואין בקשות ממתינות.</div>')+'</div>'
+    +'<div class="card"><h3>🕒 פעילות אחרונה</h3><div class="sub">מי נכנס לאחרונה</div>'
+      +(feed.length?feed.map(f=>'<div class="feed"><span>'+f.ic+'</span><span>'+f.n+'</span><span class="t">'+f.t+'</span></div>').join(''):'<div class="empty">אין כניסות</div>')+'</div>'
+    +'<div class="card"><h3>🆕 נרשמו לאחרונה</h3><div class="sub">'+nf(U.new7)+' בשבוע האחרון</div>'
+      +(recent.length?'<table class="tb"><tbody>'+recent.map(u=>'<tr><td><b>'+esc(u.name||'—')+'</b><div class="muted">'+esc(u.email||'')+'</div></td>'
+        +'<td style="text-align:end">'+planTag(u)+'<div class="muted" style="margin-top:3px">'+dstr(u.joined)+'</div></td></tr>').join('')+'</tbody></table>'
+        :'<div class="empty">אין נתונים</div>')+'</div>'
+    +'</div>'
+
+    +'<div class="grid g4" style="margin-top:13px">'
+    + miniStat('🔗 כניסות לקישור',nf(V.d7)+' בשבוע',nf(V.total)+' מכשירים בסך הכול')
+    + miniStat('📲 התקינו למסך הבית',nf(I.installed),nf(I.openFromHome7)+' פתחו משם השבוע')
+    + miniStat('🔔 התראות מופעלות',nf(G.pushUsers),nf(G.gcalUsers)+' מחוברים ליומן')
+    + miniStat('🎙️ בקול מול הקלדה',nf(G.voice)+' / '+nf(G.typed),pct(G.voice,(G.voice||0)+(G.typed||0))+'% מהמשימות בדיבור')
+    +'</div>'
+    +'<div class="muted" style="margin-top:12px">נכון ל'+(s.cachedAt?'-'+dtstr(s.cachedAt):'עכשיו')+' · המדידה החלה '+(s.trackingSince||'—')+'</div>';
+};
+function miniStat(t,v,sub){
+  return '<div class="card"><div class="lbl" style="font-size:12.5px;color:var(--mut);font-weight:600">'+t+'</div>'
+    +'<div style="font-size:19px;font-weight:800;margin-top:3px">'+v+'</div><div class="muted">'+sub+'</div></div>';
+}
+function planTag(u){
+  if(u.locked) return '<span class="tag t-bad">חסום</span>';
+  if(u.pending) return '<span class="tag t-wa">ממתין לאישור</span>';
+  const m={year:['t-ok','שנתי'],paid:['t-ok','חודשי'],trial:['t-wa','ניסיון'],free:['t-nu','חינם']};
+  const k=m[u.plan]||['t-nu',u.plan||'—'];
+  return '<span class="tag '+k[0]+'">'+k[1]+'</span>';
+}
+
 
 // ── אימות: רק מה שהשרת מאשר ──
 function gsiSetup(tries){
