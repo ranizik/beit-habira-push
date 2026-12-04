@@ -39,7 +39,8 @@ test('גרסה וזכויות יוצרים', () => {
 
 test('פונקציות חיוניות קיימות', () => {
   ['addTask', 'render', 'toggle', 'deleteWithUndo', 'editTask', 'saveEdit', 'showHelp', 'listInfo', 'notifSettings',
-    'checkAccess', 'gcalConnectGuide', 'trackVisit', 'askPriority', 'parseWho', 'quickDate', 'gcalSettings', 'renderAccessAdmin', 'subscribeTasks']
+    'checkAccess', 'gcalConnectGuide', 'trackVisit', 'askPriority', 'parseWho', 'quickDate', 'gcalSettings', 'subscribeTasks']
+    // renderAccessAdmin הוסרה: הניהול עבר לדף /admin
     .forEach((f) => assert.match(html, new RegExp('function ' + f + '\\('), 'חסרה הפונקציה ' + f));
 });
 
@@ -369,4 +370,15 @@ test('אפליקציה: קיצור הניהול מוביל ל-/admin ומוצג 
   assert.ok(!/id="adm-btn"/.test(html), 'אין שני כפתורי ניהול');
   const out = html.slice(html.indexOf('function stopTasks('), html.indexOf('function stopTasks(') + 900);
   assert.ok(/stats-btn/.test(out), 'מוסתר שוב כשמתנתקים');
+});
+
+test('אפליקציה: פאנל הניהול הישן הוסר – הלקוחות לא מורידים אותו', () => {
+  // הניהול עבר לדף נפרד (/admin). אסור שהקוד יחזור לקובץ שכל לקוח מוריד.
+  for (const n of ['function showStats', 'function renderAccessAdmin', 'function admTickets',
+    'function dependHtml', 'function retentionHtml', 'function activityHtml', 'function admSummary']) {
+    assert.ok(!html.includes(n), 'קוד ניהול חזר לאפליקציה: ' + n);
+  }
+  assert.ok(!/admPrefetch/.test(html), 'אין טעינה מראש של נתוני ניהול');
+  // והכניסה לניהול היא קישור בלבד
+  assert.ok(/id="stats-btn"[^>]*onclick="location\.href='\/admin'"/.test(html));
 });
