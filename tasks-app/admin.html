@@ -643,6 +643,130 @@ async function saveAccessCfg(){
   await load(true);
 }
 
+
+// ── פעילות ──
+RENDER.act=async function(){
+  $('pgs').textContent='מה קורה באפליקציה, ומי מפסיק להשתמש';
+  $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
+  await load();
+  const s=D.sum||{}, G=s.usage||{}, days=s.days||[], R=s.retention||{}, dep=s.dependence||{}, A=((D.acc||{}).users||[]);
+  const sum=(k,n)=>days.slice(-n).reduce((a,d)=>a+(d[k]||0),0);
+  const kpi=(l,v,sub,c)=>'<div class="card"><div class="lbl" style="font-size:12.5px;color:var(--mut);font-weight:600">'+l+'</div>'
+    +'<div style="font-size:25px;font-weight:800;margin-top:3px;color:'+(c||'var(--ink)')+'">'+v+'</div><div class="muted">'+sub+'</div></div>';
+  const W=R.watch||[];
+  const cohorts=(R.cohorts||[]);
+  const cell=w=>!w?'<span class="muted">–</span>':'<b style="color:'+(w.pct>=40?'#047857':w.pct>=20?'#B45309':'#B91C1C')+'">'+w.pct+'%</b> <span class="muted">'+w.n+'/'+w.of+'</span>';
+
+  $('pgbody').innerHTML=
+    '<div class="grid g4" style="margin-bottom:13px">'
+    + kpi('משימות שנוצרו',nf(G.tasksTotal),nf(sum('tasks',7))+' בשבוע האחרון')
+    + kpi('הושלמו',nf((G.tasksTotal||0)-(G.tasksOpen||0)),pct((G.tasksTotal||0)-(G.tasksOpen||0),G.tasksTotal)+'% מכל המשימות','#047857')
+    + kpi('פתוחות עכשיו',nf(G.tasksOpen),nf(G.tasks30)+' נוצרו ב-30 יום')
+    + kpi('משימות ליום פעיל',dep.tasksPerActiveDay||'—','בממוצע למשתמש ביום שהוא נכנס')
+    +'</div>'
+    +'<div class="grid g2" style="margin-bottom:13px">'
+    +'<div class="card"><h3>📈 משימות שנוצרו ביום</h3><div class="sub">'+days.length+' ימים</div>'
+      +(days.length>1?lineChart(days,'tasks','#10B981','משימות ביום'):'<div class="empty">אין נתונים</div>')+'</div>'
+    +'<div class="card"><h3>👣 כניסות ביום</h3><div class="sub">כמה משתמשים נכנסו בכל יום</div>'
+      +(days.length>1?lineChart(days,'active','#F59E0B','כניסות ביום'):'<div class="empty">אין נתונים</div>')+'</div>'
+    +'</div>'
+    +'<div class="grid g4" style="margin-bottom:13px">'
+    + kpi('נאמנים',nf(R.core),'5+ ימי שימוש, נכנסו השבוע','#047857')
+    + kpi('מתחילים להיעלם',nf(R.atRisk),'היו פעילים, שבוע בלי כניסה','#B45309')
+    + kpi('נרשמו ולא חזרו',nf(R.oneAndDone),'אף פעם לא חזרו אחרי ההרשמה','#B91C1C')
+    + kpi('בלי משימה אחת',nf(R.noTask),'נרשמו ולא התחילו','#B91C1C')
+    +'</div>'
+    +'<div class="grid g2">'
+    +'<div class="card"><h3>🧪 מי שנרשם – עדיין פעיל אחרי</h3><div class="sub">לפי שבוע ההרשמה</div>'
+      +(cohorts.length?'<table class="tb"><thead><tr><th>נרשמו בשבוע</th><th>כמה</th><th>אחרי שבוע</th><th>אחרי חודש</th></tr></thead><tbody>'
+        +cohorts.map(c=>'<tr><td>'+c.week.slice(5).split('-').reverse().join('/')+'</td><td><b>'+c.users+'</b></td>'
+          +'<td>'+cell(c.w1)+'</td><td>'+cell(c.w4)+'</td></tr>').join('')+'</tbody></table>'
+        :'<div class="empty">עוד אין מספיק היסטוריה</div>')+'</div>'
+    +'<div class="card"><h3>💬 שווה הודעה ('+W.length+')</h3><div class="sub">מי שהתחיל ונעלם, או נרשם ולא התחיל</div>'
+      +(W.length?'<table class="tb"><tbody>'+W.slice(0,15).map(u=>'<tr>'
+        +'<td><b>'+esc(u.name||'משתמש')+'</b><div class="muted">'+(u.quiet==null?'לא נכנס מאז ההרשמה':'לא נכנס '+u.quiet+' ימים')+(u.days?' · היה פעיל '+u.days+' ימים':'')+'</div></td>'
+        +'<td style="text-align:end">'+(u.push?'<button class="btn p" style="padding:6px 11px;font-size:12px" onclick="wbSend(\''+esc(u.uid)+'\',\''+esc((u.name||'').replace(/\'/g,''))+'\',this)">'+(u.sent?'שלח שוב':'שלח תזכורת')+'</button>':'<span class="muted">אין לו התראות</span>')+'</td>'
+        +'</tr>').join('')+'</tbody></table>':'<div class="empty">אין – כולם פעילים 👍</div>')+'</div>'
+    +'</div>';
+};
+// שליחת תזכורת החזרה מתוך הפאנל - עם תצוגה מקדימה, בדיוק כמו באפליקציה
+async function wbSend(uid,name,btn){
+  const was=btn.textContent; btn.disabled=true; btn.textContent='רגע...';
+  const p=await api('/tasks/winback/send',{uid,preview:true});
+  btn.disabled=false; btn.textContent=was;
+  if(!p||!p.ok||!p.preview) return alert((p&&p.error)||'לא ניתן להכין תצוגה מקדימה');
+  const v=p.preview;
+  sheet('💬 לשלוח תזכורת ל'+esc(name)+'?',
+    '<div style="font-size:13.5px;color:var(--mut);margin-bottom:10px">ההתראה תגיע לטלפון שלו מיד, ואי אפשר לבטל אותה.</div>'
+    +((v.night||v.rest)?'<div class="card" style="background:#FFFBEB;border-color:#FDE68A;box-shadow:none;margin-bottom:10px;font-size:13.5px">'
+      +(v.night?'🌙 אצלו עכשיו <b>'+esc(v.hm)+'</b> – שעת לילה.':'')+(v.night&&v.rest?'<br>':'')+(v.rest?'🕯️ אצלו עכשיו שישי או שבת.':'')+'</div>'
+      :'<div class="muted" style="margin-bottom:8px">אצלו עכשיו '+esc(v.hm)+'</div>')
+    +'<div class="card" style="box-shadow:none;background:#F8F9FC"><b>'+esc(v.title)+'</b><div class="muted" style="margin-top:3px">'+esc(v.body)+'</div></div>'
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn g" style="flex:1" onclick="document.getElementById(\'sheet\').remove()">ביטול</button>'
+    +'<button class="btn '+((v.night||v.rest)?'d':'p')+'" style="flex:1" id="wb-go">'+((v.night||v.rest)?'שלח בכל זאת':'שלח עכשיו')+'</button></div>',430);
+  $('wb-go').onclick=async()=>{
+    $('wb-go').disabled=true; $('wb-go').textContent='שולח...';
+    const r=await api('/tasks/winback/send',{uid});
+    document.getElementById('sheet')?.remove();
+    if(r&&r.ok){ btn.textContent='נשלח ✓'; btn.disabled=true; btn.className='btn g'; } else alert((r&&r.error)||'השליחה נכשלה');
+  };
+}
+
+// ── תמיכה ותקלות ──
+RENDER.sup=async function(){
+  $('pgs').textContent='פניות של משתמשים ותקלות שדווחו אוטומטית';
+  $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
+  await load(true);
+  drawSup();
+};
+function drawSup(){
+  const t=D.tk||{}, tickets=(t.tickets||[]), diag=(t.diag||[]);
+  const open=tickets.filter(x=>x.status!=='closed'), closed=tickets.filter(x=>x.status==='closed');
+  const who=x=>esc(x.name||x.email||x.uid||'משתמש');
+  const meta=x=>[x.platform&&({iphone:'אייפון',android:'אנדרואיד',desktop:'מחשב'})[x.platform]||x.platform,x.version,x.standalone?'ממסך הבית':''].filter(Boolean).map(esc).join(' · ');
+  const card=x=>'<div class="card" style="box-shadow:none;border-color:'+(x.unreadAdmin?'#FCA5A5':'var(--line)')+';margin-bottom:10px">'
+    +'<div style="display:flex;align-items:center;gap:8px"><b>'+who(x)+'</b>'
+    +(x.unreadAdmin?'<span class="tag t-bad">מחכה לתשובה</span>':x.status==='closed'?'<span class="tag t-nu">סגורה</span>':'<span class="tag t-wa">פתוחה</span>')
+    +'<span class="muted" style="margin-inline-start:auto">'+dtstr(x.at)+'</span></div>'
+    +'<div class="muted" style="margin:3px 0 8px">'+meta(x)+'</div>'
+    +(x.msgs||[]).map(m=>'<div style="background:'+(m.from==='admin'?'#EFF6FF':'#F8F9FC')+';border-radius:12px;padding:9px 11px;margin-bottom:6px;font-size:13.5px">'
+      +'<div class="muted" style="font-size:11.5px;margin-bottom:2px">'+(m.from==='admin'?'אתה':who(x))+' · '+dtstr(m.at)+'</div>'+esc(m.text)+'</div>').join('')
+    +(x.diag&&x.diag.length?'<div class="muted" style="font-size:12px;margin-bottom:6px">בדיקה טכנית: '+x.diag.map(esc).join(' · ')+'</div>':'')
+    +(x.status==='closed'?'':'<div style="display:flex;gap:7px;margin-top:8px">'
+      +'<input id="rp-'+esc(x.uid)+'-'+esc(x.id)+'" placeholder="כתוב תשובה..." style="flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:13.5px">'
+      +'<button class="btn p" onclick="tkReply(\''+esc(x.uid)+'\',\''+esc(x.id)+'\')">שלח</button>'
+      +'<button class="btn g" onclick="tkClose(\''+esc(x.uid)+'\',\''+esc(x.id)+'\')">סגור</button></div>')
+    +'<div style="margin-top:7px"><button class="btn g" style="padding:5px 10px;font-size:12px" onclick="openUser(\''+esc(x.uid)+'\')">כרטיס המשתמש ←</button></div>'
+    +'</div>';
+  $('pgbody').innerHTML=
+    '<div class="grid g3" style="margin-bottom:13px">'
+    +'<div class="card"><div class="lbl muted">מחכות לתשובה</div><div style="font-size:25px;font-weight:800;color:'+(open.filter(x=>x.unreadAdmin).length?'#B91C1C':'var(--ink)')+'">'+nf(open.filter(x=>x.unreadAdmin).length)+'</div></div>'
+    +'<div class="card"><div class="lbl muted">פניות פתוחות</div><div style="font-size:25px;font-weight:800">'+nf(open.length)+'</div></div>'
+    +'<div class="card"><div class="lbl muted">תקלות אוטומטיות</div><div style="font-size:25px;font-weight:800;color:'+(diag.length?'#B45309':'var(--ink)')+'">'+nf(diag.length)+'</div></div>'
+    +'</div>'
+    +(diag.length?'<div class="card" style="margin-bottom:13px"><h3>⚠️ תקלות שזוהו אוטומטית</h3><div class="sub">האפליקציה דיווחה בעצמה – המשתמש לא בהכרח פנה</div>'
+      +diag.map(d=>'<div class="card" style="box-shadow:none;background:#FFFBEB;border-color:#FDE68A;margin-bottom:8px">'
+        +'<div style="display:flex;gap:8px"><b>'+who(d)+'</b><span class="muted" style="margin-inline-start:auto">'+dtstr(d.at)+'</span></div>'
+        +'<div style="font-size:13.5px;margin-top:3px">'+(d.items||[]).map(esc).join('<br>')+'</div>'
+        +'<div class="muted" style="margin-top:3px">'+meta(d)+'</div>'
+        +'<div style="margin-top:7px"><button class="btn g" style="padding:5px 10px;font-size:12px" onclick="openUser(\''+esc(d.uid)+'\')">כרטיס המשתמש ←</button></div></div>').join('')+'</div>':'')
+    +'<div class="card"><h3>🛟 פניות פתוחות ('+open.length+')</h3>'+(open.length?open.map(card).join(''):'<div class="empty">אין פניות פתוחות</div>')+'</div>'
+    +(closed.length?'<details class="card" style="margin-top:13px"><summary style="cursor:pointer;font-weight:700">פניות סגורות ('+closed.length+')</summary><div style="margin-top:10px">'+closed.map(card).join('')+'</div></details>':'');
+}
+async function tkReply(uid,id){
+  const el=$('rp-'+uid+'-'+id); const text=(el&&el.value||'').trim();
+  if(!text) return;
+  el.value='';
+  const r=await api('/tasks/tickets/reply',{uid,id,text});
+  if(!r||!r.ok) return alert((r&&r.error)||'השליחה נכשלה');
+  await load(true); drawSup(); bell();
+}
+async function tkClose(uid,id){
+  const r=await api('/tasks/tickets/close',{uid,id});
+  if(!r||!r.ok) return alert((r&&r.error)||'הסגירה נכשלה');
+  await load(true); drawSup(); bell();
+}
+
 // ── אימות: רק מה שהשרת מאשר ──
 function gsiSetup(tries){
   tries=tries||0;
