@@ -816,7 +816,8 @@ async function notifSettings(){
     +'<div style="font-size:13px;color:#5B5B76">בחר מתי לקבל תזכורת על משימה עם תאריך/שעה. ההגדרה אישית ושמורה בחשבון.</div>'
     +sec('☀️ תכל׳סת היום')
     +row('n-am','<span>סיכום אחד בבוקר עם המשימות של היום, בשעה</span><input id="n-am-time" type="time" style="width:auto;margin:0;padding:4px 8px">')
-    +'<div style="font-size:12px;color:#5B5B76">נשלחת רק אם יש משימות להיום או באיחור. פעם אחת ביום.</div>'
+    +row('n-am-shabbat','<span>לשלוח גם בשישי–שבת</span>')
+    +'<div style="font-size:12px;color:#5B5B76">נשלחת רק אם יש משימות להיום או באיחור. פעם אחת ביום, ולא בשישי–שבת.</div>'
     +sec('📅 מתי להזכיר')
     +row('n-eve','<span>יום לפני, בשעה</span><input id="n-eve-time" type="time" style="width:auto;margin:0;padding:4px 8px">')
     +row('n-at','<span>בשעת המשימה</span>')
@@ -848,6 +849,7 @@ async function notifSettings(){
   const j=await nagApi().catch(()=>null);
   if(j&&j.ok){
     document.getElementById('n-am').checked=j.am!==false; document.getElementById('n-am-time').value=j.amTime||'08:00';
+    document.getElementById('n-am-shabbat').checked=!!j.amShabbat;
     document.getElementById('n-eve').checked=j.eve!==false; document.getElementById('n-eve-time').value=j.eveTime||'20:00';
     document.getElementById('n-at').checked=j.at!==false; before=Array.isArray(j.before)?j.before.map(Number):[]; paint();
     modeSel.value=j.mode||'off'; document.getElementById('n-every').value=String(j.every||30); document.getElementById('n-max').value=String(j.max==null?3:j.max);
@@ -856,6 +858,7 @@ async function notifSettings(){
   showNag();
   document.getElementById('n-save').onclick=async()=>{
     const body={am:document.getElementById('n-am').checked, amTime:document.getElementById('n-am-time').value||'08:00',
+      amShabbat:document.getElementById('n-am-shabbat').checked,
       eve:document.getElementById('n-eve').checked, eveTime:document.getElementById('n-eve-time').value||'20:00', at:document.getElementById('n-at').checked, before,
       mode:modeSel.value, every:Number(document.getElementById('n-every').value), max:Number(document.getElementById('n-max').value), calAlert:document.getElementById('n-cal').checked};
     const r=await nagApi(body).catch(()=>null);
@@ -3841,7 +3844,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-03h';
+const APP_VERSION='2026-12-04a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
