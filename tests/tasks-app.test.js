@@ -361,3 +361,12 @@ test('ניהול: הכתובת /admin מנותבת לדף', () => {
   const ht = fs.readFileSync(path.join(__dirname, '..', 'tasks-app', '.htaccess'), 'utf8');
   assert.ok(/RewriteRule \^admin\/\?\$ \/admin\.html/.test(ht), 'יש ניתוב ל-/admin');
 });
+
+test('אפליקציה: קיצור הניהול מוצג רק למי שיש לו הרשאת gadmin', () => {
+  assert.ok(/id="adm-btn"/.test(html), 'הכפתור קיים');
+  assert.ok(/id="adm-btn"[^>]*style="display:none"/.test(html), 'מוסתר כברירת מחדל');
+  assert.ok(/r\.claims&&r\.claims\.gadmin===true/.test(html), 'נחשף רק לפי ההרשאה מהשרת');
+  // ביציאה הוא חייב להיעלם
+  const out = html.slice(html.indexOf('function stopTasks('), html.indexOf('function stopTasks(') + 900);
+  assert.ok(/adm-btn/.test(out), 'מוסתר שוב כשמתנתקים');
+});
