@@ -214,7 +214,7 @@ async function load(force){
 }
 // ── עזרי תצוגה ──
 const nf=n=>(n==null?'—':Number(n).toLocaleString('he-IL'));
-const ils=n=>'₪'+Number(n||0).toLocaleString('he-IL');
+const ils=n=>'₪'+Math.round(Number(n)||0).toLocaleString('he-IL');
 const dstr=ms=>!ms?'—':new Date(ms).toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'2-digit'});
 const dtstr=ms=>!ms?'—':new Date(ms).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const ago=ms=>{ if(!ms) return 'אף פעם'; const d=Math.floor((Date.now()-ms)/864e5);
@@ -357,7 +357,10 @@ RENDER.dash=async function(){
   const recent=A.slice().sort((a,b)=>(b.joined||0)-(a.joined||0)).slice(0,6);
   const feedDays=(s.activity||[]).slice(-3).reverse();
   const feed=[];
-  feedDays.forEach(d=>(d.people||[]).slice().reverse().forEach(p=>{ if(feed.length<7) feed.push({n:esc(p.name||'משתמש'),t:(d.day===days[days.length-1]?.day?'היום ':'')+esc(p.at||''),ic:'👤'}); }));
+  const hhmm=v=>{ if(v==null||v==='') return ''; const n=Number(v);
+    return isFinite(n)&&n>1e11 ? new Date(n).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}) : String(v); };
+  feedDays.forEach(d=>(d.people||[]).slice().reverse().forEach(p=>{ if(feed.length<7)
+    feed.push({n:esc(p.name||'משתמש'),t:(d.day===(days[days.length-1]||{}).day?'היום ':dstr(Date.parse(d.day))+' ')+esc(hhmm(p.at)),ic:'👤'}); }));
 
   $('pgbody').innerHTML=
     '<div class="grid g4" style="margin-bottom:13px">'
