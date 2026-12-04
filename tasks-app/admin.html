@@ -409,6 +409,158 @@ function planTag(u){
 }
 
 
+
+// ── ניהול משתמשים ──
+let uq={q:'',status:'',kind:'',sort:'last'};
+RENDER.users=async function(){
+  $('pgs').textContent='כל מי שנרשם לתכל׳ס';
+  $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
+  await load();
+  drawUsers();
+};
+function userRows(){
+  const A=((D.acc||{}).users||[]).slice();
+  const q=uq.q.trim().toLowerCase();
+  let r=A.filter(u=>{
+    if(q && !((u.name||'')+' '+(u.email||'')+' '+(u.uid||'')).toLowerCase().includes(q)) return false;
+    if(uq.status==='pending'&&!u.pending) return false;
+    if(uq.status==='locked'&&!u.locked) return false;
+    if(uq.status==='active'&&!(u.allowed&&!u.locked&&!u.pending)) return false;
+    if(uq.status==='idle'&&!(u.last&&Date.now()-u.last>14*864e5)) return false;
+    if(uq.kind && (u.kind||'private')!==uq.kind) return false;
+    if(uq.plan && (u.plan||'')!==uq.plan) return false;
+    return true;
+  });
+  const by={last:(a,b)=>(b.last||0)-(a.last||0),joined:(a,b)=>(b.joined||0)-(a.joined||0),
+    name:(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'he'),tasks:(a,b)=>(b.tasks||0)-(a.tasks||0)};
+  return r.sort(by[uq.sort]||by.last);
+}
+function drawUsers(){
+  const A=((D.acc||{}).users||[]);
+  const rows=userRows();
+  const sel=(id,val,opts)=>'<select id="'+id+'" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-family:inherit;font-size:13px;background:#fff">'
+    +opts.map(([v,t])=>'<option value="'+v+'"'+(v===val?' selected':'')+'>'+t+'</option>').join('')+'</select>';
+  $('pgbody').innerHTML=
+    '<div class="card" style="margin-bottom:13px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    +'<input id="u-q" value="'+esc(uq.q)+'" placeholder="חיפוש לפי שם, אימייל או מזהה" style="flex:1;min-width:190px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:inherit;font-size:13.5px">'
+    +sel('u-status',uq.status,[['','כל הסטטוסים'],['active','פעילים'],['pending','ממתינים לאישור'],['locked','חסומים'],['idle','לא נכנסו 14 יום']])
+    +sel('u-plan',uq.plan||'',[['','כל המסלולים'],['year','שנתי'],['paid','חודשי'],['trial','ניסיון'],['free','חינם']])
+    +sel('u-kind',uq.kind,[['','פרטי ועסקי'],['private','פרטי'],['business','עסקי']])
+    +sel('u-sort',uq.sort,[['last','לפי פעילות אחרונה'],['joined','לפי תאריך הרשמה'],['name','לפי שם'],['tasks','לפי כמות משימות']])
+    +'<button class="btn g" onclick="exportUsers()">⬇ ייצוא</button>'
+    +'</div><div class="muted" style="margin-top:8px">'+nf(rows.length)+' מתוך '+nf(A.length)+' משתמשים</div></div>'
+    +'<div class="card" style="padding:6px 10px">'
+    +(rows.length?'<table class="tb"><thead><tr><th>משתמש</th><th>מסלול</th><th>פעילות אחרונה</th><th>משימות</th><th>הצטרף</th><th></th></tr></thead><tbody>'
+      +rows.map(u=>'<tr>'
+        +'<td><b>'+esc(u.name||'ללא שם')+'</b>'+(u.kind==='business'?' <span class="tag t-nu">עסקי</span>':'')
+          +'<div class="muted">'+esc(u.email||u.uid)+'</div></td>'
+        +'<td>'+planTag(u)+(u.price?'<div class="muted">'+ils(u.price)+'/חודש</div>':'')+'</td>'
+        +'<td>'+ago(u.last)+'<div class="muted">'+nf(u.opens||0)+' כניסות</div></td>'
+        +'<td><b>'+nf(u.tasks||0)+'</b><div class="muted">'+nf(u.open||0)+' פתוחות</div></td>'
+        +'<td>'+dstr(u.joined)+'</td>'
+        +'<td style="text-align:end"><button class="btn g" style="padding:6px 12px;font-size:12.5px" onclick="openUser(\''+esc(u.uid)+'\')">כרטיס ←</button></td>'
+        +'</tr>').join('')+'</tbody></table>'
+      :'<div class="empty">לא נמצאו משתמשים שמתאימים לסינון</div>')
+    +'</div>';
+  const bind=(id,k,ev)=>{ const e=$(id); if(e) e[ev]=()=>{ uq[k]=e.value; drawUsers(); if(id==='u-q'){const f=$('u-q'); f.focus(); f.setSelectionRange(f.value.length,f.value.length);} }; };
+  bind('u-q','q','oninput'); bind('u-status','status','onchange'); bind('u-plan','plan','onchange');
+  bind('u-kind','kind','onchange'); bind('u-sort','sort','onchange');
+}
+function exportUsers(){
+  const rows=userRows();
+  const head=['שם','אימייל','מזהה','סוג','מסלול','מחיר','סטטוס','הצטרף','פעילות אחרונה','כניסות','משימות','פתוחות','רשימות'];
+  const line=a=>a.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',');
+  const csv=[line(head)].concat(rows.map(u=>line([u.name,u.email,u.uid,u.kind==='business'?'עסקי':'פרטי',
+    ({year:'שנתי',paid:'חודשי',trial:'ניסיון',free:'חינם'})[u.plan]||u.plan,u.price||'',
+    u.locked?'חסום':u.pending?'ממתין':'פעיל',dstr(u.joined),dstr(u.last),u.opens||0,u.tasks||0,u.open||0,u.lists||0]))).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download='תכלס-משתמשים-'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+// ── כרטיס משתמש ──
+function sheet(title,html,wide){
+  document.getElementById('sheet')?.remove();
+  const o=document.createElement('div'); o.id='sheet';
+  o.style.cssText='position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50';
+  o.innerHTML='<div style="background:#fff;border-radius:18px;max-width:'+(wide||560)+'px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)">'
+    +'<div style="position:sticky;top:0;background:#fff;display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line)">'
+    +'<div style="flex:1;font-weight:800;font-size:16px">'+title+'</div>'
+    +'<button class="tbtn" onclick="document.getElementById(\'sheet\').remove()">✕</button></div>'
+    +'<div style="padding:16px 18px">'+html+'</div></div>';
+  o.addEventListener('click',e=>{ if(e.target===o) o.remove(); });
+  document.body.appendChild(o);
+  return o;
+}
+async function openUser(uid){
+  const u=((D.acc||{}).users||[]).find(x=>x.uid===uid)||{uid};
+  sheet(esc(u.name||'משתמש'),'<div class="spin"></div>',660);
+  const d=await api('/tasks/admin/user',{uid});
+  if(!d||!d.ok) return sheet(esc(u.name||'משתמש'),'<div class="empty">'+esc((d&&d.error)||'לא ניתן לטעון')+'</div>',660);
+  const row=(k,v)=>'<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #F1F2F7;font-size:13.5px"><span class="muted" style="width:120px;flex:none">'+k+'</span><span style="flex:1">'+v+'</span></div>';
+  const plat={iphone:'אייפון',android:'אנדרואיד',desktop:'מחשב'};
+  const act=(t,a,cls)=>'<button class="btn '+(cls||'g')+'" style="padding:8px 12px;font-size:12.5px" onclick="userAct(\''+esc(uid)+'\',\''+a+'\')">'+t+'</button>';
+  sheet(esc(u.name||'משתמש')+' '+planTag(u),
+    (d.issues&&d.issues.length?'<div class="card alert" style="margin-bottom:12px;box-shadow:none"><h3>⚠️ בעיות בחשבון</h3>'
+      +d.issues.map(i=>'<div class="arow"><span class="n">'+esc(i)+'</span></div>').join('')+'</div>':'')
+    +'<div class="grid g2" style="margin-bottom:12px">'
+    +'<div class="card" style="box-shadow:none"><h3>פרטי חשבון</h3>'
+      +row('אימייל',esc(d.auth&&d.auth.email||u.email||'—'))
+      +row('מזהה','<code style="font-size:11.5px;direction:ltr;display:inline-block">'+esc(uid)+'</code>')
+      +row('הצטרף',dstr(u.joined||(d.auth&&d.auth.created)))
+      +row('כניסה אחרונה',ago(u.last)+' <span class="muted">('+dtstr(u.last)+')</span>')
+      +row('סוג חשבון',u.kind==='business'?'עסקי':'פרטי')
+      +row('שפה',esc(d.lang||'עברית'))
+    +'</div>'
+    +'<div class="card" style="box-shadow:none"><h3>שימוש</h3>'
+      +row('משימות','<b>'+nf(d.tasks.total)+'</b> · '+nf(d.tasks.open)+' פתוחות · '+nf(d.tasks.done)+' הושלמו')
+      +row('כניסות',nf(u.opens||0))
+      +row('רשימות משותפות',d.lists.length?d.lists.map(l=>esc(l.name||'רשימה')+(l.owner?' <span class="tag t-nu">בעלים</span>':'')).join('<br>'):'—')
+      +row('יומן Google',d.gcal?'מחובר'+(d.gcalEmail?' · '+esc(d.gcalEmail):''):'לא מחובר')
+      +row('פניות תמיכה',d.tickets?nf(d.tickets)+(d.ticketsOpen?' ('+d.ticketsOpen+' פתוחות)':''):'אין')
+    +'</div></div>'
+    +'<div class="card" style="box-shadow:none;margin-bottom:12px"><h3>מכשירים ('+d.devices.length+')</h3>'
+      +(d.devices.length?d.devices.map(v=>row(plat[v.platform]||v.platform||'מכשיר',(v.standalone?'מותקן במסך הבית':'דפדפן')+' · '+(v.at?ago(v.at):'—'))).join('')
+        :'<div class="muted">לא אישר התראות באף מכשיר</div>')+'</div>'
+    +'<div class="card" style="box-shadow:none"><h3>מסלול ופעולות</h3>'
+      +row('מסלול נוכחי',planTag(u)+(u.until?' <span class="muted">עד '+dstr(u.until)+'</span>':'')+(u.freeMode?' <span class="muted">(תקופת הרצה – כולם בחינם)</span>':''))
+      +row('מחיר',ils(u.price||0)+' לחודש'+(u.customPrice!=null?' <span class="muted">(מחיר מותאם)</span>':''))
+      +'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px">'
+      +(u.pending?act('אשר גישה','approve','p'):'')
+      +act('חודש','month')+act('שנה','year')+act('חינם לתמיד','forever')+act('ניסיון 7 ימים','trial7')
+      +(u.locked?act('בטל חסימה','approve','p'):act('חסום','lock','d'))
+      +'</div>'
+      +'<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">'
+      +'<button class="btn d" onclick="delUser(\''+esc(uid)+'\',\''+esc((u.name||'').replace(/\'/g,''))+'\')">🗑 מחק משתמש לצמיתות</button>'
+      +'<div class="muted" style="margin-top:5px">מוחק את כל המשימות, ההרשאות והנתונים שלו. לא ניתן לשחזר.</div></div>'
+    +'</div>',660);
+}
+async function userAct(uid,action){
+  const r=await api('/tasks/access/set',{uid,action});
+  if(!r||!r.ok) return alert((r&&r.error)||'הפעולה נכשלה');
+  await load(true); openUser(uid); if(page==='users') drawUsers(); bell();
+}
+// מחיקה: שני אישורים נפרדים, והשני דורש הקלדת השם
+function delUser(uid,name){
+  sheet('🗑 מחיקת משתמש',
+    '<div style="font-size:14px;line-height:1.7">הפעולה מוחקת לצמיתות את <b>'+esc(name||uid)+'</b>:'
+    +'<br>כל המשימות, ההרשאות, המכשירים, הפניות וחשבון ההתחברות.'
+    +'<br><b>אי אפשר לשחזר.</b></div>'
+    +'<div style="margin-top:14px"><label class="muted">כדי לאשר, הקלד את המילה <b>מחק</b></label>'
+    +'<input id="del-ok" placeholder="מחק" style="width:100%;margin-top:6px;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:inherit;font-size:14px"></div>'
+    +'<div id="del-err" class="err"></div>'
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn g" style="flex:1" onclick="document.getElementById(\'sheet\').remove()">ביטול</button>'
+    +'<button class="btn d" style="flex:1" id="del-go">מחק לצמיתות</button></div>');
+  $('del-go').onclick=async()=>{
+    if(($('del-ok').value||'').trim()!=='מחק'){ $('del-err').textContent='הקלד "מחק" כדי לאשר'; return; }
+    $('del-go').disabled=true; $('del-go').textContent='מוחק...';
+    const r=await api('/tasks/admin/user/delete',{uid,confirm:uid});
+    document.getElementById('sheet')?.remove();
+    if(!r||!r.ok) return alert((r&&r.error)||'המחיקה נכשלה');
+    await load(true); drawUsers(); bell();
+  };
+}
+
 // ── אימות: רק מה שהשרת מאשר ──
 function gsiSetup(tries){
   tries=tries||0;
