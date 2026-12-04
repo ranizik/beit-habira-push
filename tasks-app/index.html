@@ -318,8 +318,7 @@ body{font-family:'Rubik',system-ui,Arial,sans-serif;background:var(--bg);color:v
     <button class="notif-status" id="help-btn" onclick="hdrGo(showHelp)">❓ עזרה – איך משתמשים</button>
     <button class="notif-status" id="doctor-btn" onclick="hdrGo(showDoctor)">🩺 משהו לא עובד?</button>
     <button class="notif-status" id="sup-btn" onclick="hdrGo(showSupport)">💬 דבר איתי</button>
-    <button class="notif-status" id="stats-btn" onclick="hdrGo(showStats)" style="display:none">📊 ניהול</button>
-    <button class="notif-status" id="adm-btn" onclick="location.href='/admin'" style="display:none">🖥️ פאנל ניהול מלא</button>
+    <button class="notif-status" id="stats-btn" onclick="location.href='/admin'" style="display:none">📊 ניהול</button>
     <button class="notif-status" id="logout-btn" onclick="hdrGo(logout)" style="display:none">⏻ התנתק</button>
   </div>
 </div>
@@ -3132,11 +3131,10 @@ function startTasks(u){
   if(u.uid==='staff-tasks' || /^ranizik@gmail\.com$/i.test(u.email||'')) markAdminDevice();
   curUser=u; registerPush(true); setTimeout(showMovedBanner,1500); setTimeout(maybeGuestNudge,4000); checkConsent(); watchLists(); gcalServerStatus(); statsPing(); checkAccess(); maybeFirstHelp(); setTimeout(syncLangFromServer,2500); if(isAdminDevice()) setTimeout(admPrefetch,600); loadOrg().then(handleOrgJoinLink); setTimeout(notifNudge,3000); setTimeout(()=>{try{supCheck();}catch(e){}},2000);
   const ob=document.getElementById('org-btn'); if(ob) ob.style.display='';
-  const sb=document.getElementById('stats-btn'); if(sb) sb.style.display = u.uid==='staff-tasks' ? '' : 'none';
-  // הקיצור לפאנל המלא מוצג רק למי שהשרת נתן לו הרשאת gadmin. זו הסתרה בלבד -
-  // ההגנה האמיתית היא בשרת: /admin לא מחזיר שום נתון בלי אימות מחדש.
-  (async()=>{ const ab=document.getElementById('adm-btn'); if(!ab) return;
-    try{ const r=await u.getIdTokenResult(); ab.style.display=(u.uid==='staff-tasks'&&r.claims&&r.claims.gadmin===true)?'':'none'; }catch(e){ ab.style.display='none'; } })();
+  // קישור לפאנל הניהול (/admin). מוצג רק למי שהשרת נתן לו הרשאת gadmin - וזו הסתרה בלבד:
+  // ההגנה האמיתית היא בשרת, שלא מחזיר שום נתון ניהול בלי אימות מחדש.
+  (async()=>{ const sb=document.getElementById('stats-btn'); if(!sb) return;
+    try{ const r=await u.getIdTokenResult(); sb.style.display=(u.uid==='staff-tasks'&&r.claims&&r.claims.gadmin===true)?'':'none'; }catch(e){ sb.style.display='none'; } })();
   curList=null; tasksRef=listTasksRef(null); tasksStarted=true; subscribeTasks(); renderLists();
   handleJoinLink(); // בפתיחה תמיד מתחילים ב"שלי" (לא ברשימה האחרונה שהייתה פתוחה)
 }
@@ -3148,7 +3146,6 @@ function stopTasks(){
   const ob=document.getElementById('org-btn'); if(ob) ob.style.display='none';
   gcalSrv={configured:false, connected:false, email:''}; updateGcalStatus();
   const sb=document.getElementById('stats-btn'); if(sb) sb.style.display='none';
-  const ab=document.getElementById('adm-btn'); if(ab) ab.style.display='none';
   tasks={}; timers.forEach(clearTimeout); timers=[]; accessInfo=null; hideLocked(); render(); renderLists();
 }
 // דפדפן פנימי של וואטסאפ/פייסבוק/אינסטגרם - גוגל חוסם שם התחברות
@@ -3218,7 +3215,7 @@ async function onGoogleCredential(resp){
   if(ct||le) history.replaceState(null,'',location.pathname+location.search);
   let saved=''; try{ saved=localStorage.getItem('tasks_gsi_nonce')||''; }catch(e){}
   if(ct && (!saved || decodeURIComponent(nn||'')!==saved)) setTimeout(()=>loginNote('ההתחברות נכשלה (בדיקת אבטחה) - לחץ שוב על כניסה עם Google'),600);
-  else if(ct){ try{ localStorage.removeItem('tasks_gsi_nonce'); }catch(e){} TASKS_APP.auth().signInWithCustomToken(decodeURIComponent(ct)).then(()=>{ if(adm) setTimeout(()=>showStats(),1200); if(lnk) setTimeout(()=>showToast(lnk==='2'?'המשימות הועברו לחשבון ה-Google שלך ✓':'החשבון חובר ל-Google ✓'),1500); }).catch(e=>setTimeout(()=>loginNote('ההתחברות נכשלה ('+(e.code||e.message)+')'),600)); }
+  else if(ct){ try{ localStorage.removeItem('tasks_gsi_nonce'); }catch(e){} TASKS_APP.auth().signInWithCustomToken(decodeURIComponent(ct)).then(()=>{ if(adm) setTimeout(()=>{ location.href='/admin'; },1200); if(lnk) setTimeout(()=>showToast(lnk==='2'?'המשימות הועברו לחשבון ה-Google שלך ✓':'החשבון חובר ל-Google ✓'),1500); }).catch(e=>setTimeout(()=>loginNote('ההתחברות נכשלה ('+(e.code||e.message)+')'),600)); }
   if(le) setTimeout(()=>loginNote('ההתחברות נכשלה ('+decodeURIComponent(le)+')'),600);
   // קישור הזמנה לרשימה משותפת נשמר, כדי שלא ילך לאיבוד במעבר לגוגל וחזרה
   const j=new URLSearchParams(location.search).get('join'); if(j) try{ localStorage.setItem('tasks_pending_join',j); }catch(e){}
@@ -3913,7 +3910,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-04f';
+const APP_VERSION='2026-12-04g';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());

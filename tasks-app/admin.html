@@ -355,12 +355,14 @@ RENDER.dash=async function(){
   ];
   const P=pending();
   const recent=A.slice().sort((a,b)=>(b.joined||0)-(a.joined||0)).slice(0,6);
-  const feedDays=(s.activity||[]).slice(-3).reverse();
+  // הנתונים לא תמיד מגיעים ממוינים - ממיינים לפי תאריך ולוקחים את החדשים
+  const feedDays=(s.activity||[]).slice().sort((a,b)=>String(b.day||'').localeCompare(String(a.day||''))).slice(0,3);
   const feed=[];
+  const today=new Date().toLocaleDateString('en-CA'), yday=new Date(Date.now()-864e5).toLocaleDateString('en-CA');
   const hhmm=v=>{ if(v==null||v==='') return ''; const n=Number(v);
     return isFinite(n)&&n>1e11 ? new Date(n).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}) : String(v); };
-  feedDays.forEach(d=>(d.people||[]).slice().reverse().forEach(p=>{ if(feed.length<7)
-    feed.push({n:esc(p.name||'משתמש'),t:(d.day===(days[days.length-1]||{}).day?'היום ':dstr(Date.parse(d.day))+' ')+esc(hhmm(p.at)),ic:'👤'}); }));
+  feedDays.forEach(d=>(d.people||[]).slice().sort((x,y)=>(Number(y.at)||0)-(Number(x.at)||0)).forEach(p=>{ if(feed.length<7)
+    feed.push({n:esc(p.name||'משתמש'),t:(d.day===today?'היום ':d.day===yday?'אתמול ':dstr(Date.parse(d.day))+' ')+esc(hhmm(p.at)),ic:'👤'}); }));
 
   $('pgbody').innerHTML=
     '<div class="grid g4" style="margin-bottom:13px">'
