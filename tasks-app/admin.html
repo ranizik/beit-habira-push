@@ -814,7 +814,7 @@ RENDER.cfg=async function(){
   await load();
   const [bk,wb]=await Promise.all([api('/tasks/backup/list'),api('/tasks/winback/cfg')]);
   const c=(D.acc||{}).config||{};
-  const days=(bk&&bk.days)||(bk&&bk.list)||[];
+  const days=(bk&&(bk.backups||bk.days||bk.list))||[];
   const last=days[0]||null;
   const DAYS=['ראשון','שני','שלישי','רביעי','חמישי'];
   const wkKey=(()=>{const d=new Date();return new Date(d.getTime()-d.getDay()*864e5).toISOString().slice(0,10);})();

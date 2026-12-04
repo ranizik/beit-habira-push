@@ -319,6 +319,7 @@ body{font-family:'Rubik',system-ui,Arial,sans-serif;background:var(--bg);color:v
     <button class="notif-status" id="doctor-btn" onclick="hdrGo(showDoctor)">🩺 משהו לא עובד?</button>
     <button class="notif-status" id="sup-btn" onclick="hdrGo(showSupport)">💬 דבר איתי</button>
     <button class="notif-status" id="stats-btn" onclick="hdrGo(showStats)" style="display:none">📊 ניהול</button>
+    <button class="notif-status" id="adm-btn" onclick="location.href='/admin'" style="display:none">🖥️ פאנל ניהול מלא</button>
     <button class="notif-status" id="logout-btn" onclick="hdrGo(logout)" style="display:none">⏻ התנתק</button>
   </div>
 </div>
@@ -3132,6 +3133,10 @@ function startTasks(u){
   curUser=u; registerPush(true); setTimeout(showMovedBanner,1500); setTimeout(maybeGuestNudge,4000); checkConsent(); watchLists(); gcalServerStatus(); statsPing(); checkAccess(); maybeFirstHelp(); setTimeout(syncLangFromServer,2500); if(isAdminDevice()) setTimeout(admPrefetch,600); loadOrg().then(handleOrgJoinLink); setTimeout(notifNudge,3000); setTimeout(()=>{try{supCheck();}catch(e){}},2000);
   const ob=document.getElementById('org-btn'); if(ob) ob.style.display='';
   const sb=document.getElementById('stats-btn'); if(sb) sb.style.display = u.uid==='staff-tasks' ? '' : 'none';
+  // הקיצור לפאנל המלא מוצג רק למי שהשרת נתן לו הרשאת gadmin. זו הסתרה בלבד -
+  // ההגנה האמיתית היא בשרת: /admin לא מחזיר שום נתון בלי אימות מחדש.
+  (async()=>{ const ab=document.getElementById('adm-btn'); if(!ab) return;
+    try{ const r=await u.getIdTokenResult(); ab.style.display=(u.uid==='staff-tasks'&&r.claims&&r.claims.gadmin===true)?'':'none'; }catch(e){ ab.style.display='none'; } })();
   curList=null; tasksRef=listTasksRef(null); tasksStarted=true; subscribeTasks(); renderLists();
   handleJoinLink(); // בפתיחה תמיד מתחילים ב"שלי" (לא ברשימה האחרונה שהייתה פתוחה)
 }
@@ -3143,6 +3148,7 @@ function stopTasks(){
   const ob=document.getElementById('org-btn'); if(ob) ob.style.display='none';
   gcalSrv={configured:false, connected:false, email:''}; updateGcalStatus();
   const sb=document.getElementById('stats-btn'); if(sb) sb.style.display='none';
+  const ab=document.getElementById('adm-btn'); if(ab) ab.style.display='none';
   tasks={}; timers.forEach(clearTimeout); timers=[]; accessInfo=null; hideLocked(); render(); renderLists();
 }
 // דפדפן פנימי של וואטסאפ/פייסבוק/אינסטגרם - גוגל חוסם שם התחברות
@@ -3907,7 +3913,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-04e';
+const APP_VERSION='2026-12-04f';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
