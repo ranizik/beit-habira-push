@@ -561,6 +561,88 @@ function delUser(uid,name){
   };
 }
 
+
+// ── מנויים ותשלומים ──
+// הפרדה מוחלטת: "התקבל" = כסף שעבר דרך המערכת. "צפי" = חישוב לפי המסלולים.
+RENDER.subs=async function(){
+  $('pgs').textContent='מסלולים, מחירים וצפי הכנסה';
+  $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
+  await load();
+  const A=((D.acc||{}).users||[]), c=(D.acc||{}).config||{};
+  const now=Date.now();
+  const onPlan=p=>A.filter(u=>u.plan===p&&!u.locked);
+  const paying=A.filter(u=>!u.locked&&(u.plan==='paid'||u.plan==='year'));
+  const mrr=paying.reduce((a,u)=>a+(Number(u.price)||0),0);
+  const expired=A.filter(u=>!u.locked&&u.until&&u.until<now);
+  const soon=A.filter(u=>!u.locked&&u.until&&u.until>=now&&u.until-now<14*864e5).sort((a,b)=>a.until-b.until);
+  const rec=A.filter(u=>u.pending);
+  const byKind=k=>A.filter(u=>(u.kind||'private')===k).length;
+
+  const note = c.freeMode
+    ? '<div class="card" style="background:#FFFBEB;border-color:#FDE68A;margin-bottom:13px"><h3 style="color:#92400E">⏳ תקופת הרצה פעילה</h3>'
+      +'<div style="font-size:13.5px;line-height:1.7">כל המשתמשים משתמשים <b>בחינם</b> ללא הגבלת זמן, גם אם מוגדר להם מסלול. אין נעילה אוטומטית ואין תזכורות סוף תקופה.<br>'
+      +'הסכומים כאן הם <b>צפי בלבד</b> – מה שהיה מתקבל אם תקופת ההרצה תיסגר. אין סליקה מחוברת, ולכן לא התקבל כסף דרך המערכת.</div></div>'
+    : (c.payEnabled?'':'<div class="card" style="background:#F3F4F6;margin-bottom:13px"><div style="font-size:13.5px">תשלום בתוך האפליקציה כבוי. גבייה מתבצעת מחוצה לה, ולכן המערכת לא יודעת לדווח על כסף שהתקבל.</div></div>');
+
+  const kpi=(lbl,val,sub,c2)=>'<div class="card"><div class="lbl" style="font-size:12.5px;color:var(--mut);font-weight:600">'+lbl+'</div>'
+    +'<div class="val" style="font-size:25px;font-weight:800;margin-top:3px;color:'+(c2||'var(--ink)')+'">'+val+'</div><div class="muted">'+sub+'</div></div>';
+
+  const tbl=(title,list,extra)=>'<div class="card"><h3>'+title+' ('+list.length+')</h3>'
+    +(list.length?'<table class="tb"><tbody>'+list.slice(0,40).map(u=>'<tr>'
+      +'<td><b>'+esc(u.name||'—')+'</b><div class="muted">'+esc(u.email||'')+'</div></td>'
+      +'<td>'+planTag(u)+'</td>'
+      +'<td class="muted">'+(extra?extra(u):'')+'</td>'
+      +'<td style="text-align:end"><button class="btn g" style="padding:5px 10px;font-size:12px" onclick="openUser(\''+esc(u.uid)+'\')">כרטיס</button></td>'
+      +'</tr>').join('')+'</tbody></table>':'<div class="empty">אין</div>')+'</div>';
+
+  $('pgbody').innerHTML= note
+    +'<div class="grid g4" style="margin-bottom:13px">'
+    + kpi('הכנסות שהתקבלו','₪0','דרך המערכת · אין סליקה מחוברת')
+    + kpi('צפי חודשי לפי מסלולים',ils(mrr),nf(paying.length)+' מוגדרים כמשלמים','#2563EB')
+    + kpi('צפי שנתי',ils(mrr*12),'אם כל המסלולים יימשכו','#2563EB')
+    + kpi('ממתינים לאישור',nf(rec.length),rec.length?'דורש החלטה שלך':'הכול מאושר',rec.length?'#B45309':'var(--ink)')
+    +'</div>'
+    +'<div class="grid g4" style="margin-bottom:13px">'
+    + kpi('מנוי שנתי',nf(onPlan('year').length),ils(onPlan('year').reduce((a,u)=>a+(u.price||0),0))+' לחודש')
+    + kpi('מנוי חודשי',nf(onPlan('paid').length),ils(onPlan('paid').reduce((a,u)=>a+(u.price||0),0))+' לחודש')
+    + kpi('בתקופת ניסיון',nf(onPlan('trial').length),'מתוכם '+nf(onPlan('trial').filter(u=>u.daysLeft!=null&&u.daysLeft<=7).length)+' נגמרים השבוע')
+    + kpi('חינם לתמיד',nf(onPlan('free').length),nf(byKind('business'))+' עסקיים · '+nf(byKind('private'))+' פרטיים')
+    +'</div>'
+    +'<div class="grid g2" style="margin-bottom:13px">'
+    + tbl('⏰ נגמרים בשבועיים הקרובים',soon,u=>'עד '+dstr(u.until)+(u.daysLeft!=null?' · '+u.daysLeft+' ימים':''))
+    + tbl('⛔ פג תוקף',expired,u=>'הסתיים '+dstr(u.until))
+    +'</div>'
+    +'<div class="card"><h3>⚙️ מחירים ומסלולים</h3><div class="sub">משפיע על כל המשתמשים החדשים ועל החישוב כאן</div>'
+    +'<div class="grid g3">'
+    + cfgNum('price','מחיר פרטי לחודש',c.price)
+    + cfgNum('priceBusiness','מחיר עסקי לחודש',c.priceBusiness)
+    + cfgNum('trialDays','ימי ניסיון',c.trialDays)
+    +'</div>'
+    +'<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px">'
+    + cfgChk('freeMode','תקופת הרצה – כולם בחינם',c.freeMode)
+    + cfgChk('approval','אישור ידני למשתמש חדש',c.approval)
+    +'</div>'
+    +'<button class="btn p" style="margin-top:12px" id="cfg-save">שמור שינויים</button>'
+    +'<span class="muted" id="cfg-msg" style="margin-inline-start:10px"></span></div>';
+  $('cfg-save').onclick=saveAccessCfg;
+};
+function cfgNum(id,label,val){
+  return '<div><label class="muted">'+label+'</label>'
+    +'<input id="cfg-'+id+'" type="number" min="0" value="'+(val==null?'':val)+'" style="width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:14px"></div>';
+}
+function cfgChk(id,label,on){
+  return '<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer">'
+    +'<input type="checkbox" id="cfg-'+id+'"'+(on?' checked':'')+' style="width:18px;height:18px"> '+label+'</label>';
+}
+async function saveAccessCfg(){
+  const b={price:Number($('cfg-price').value),priceBusiness:Number($('cfg-priceBusiness').value),
+    trialDays:Number($('cfg-trialDays').value),freeMode:$('cfg-freeMode').checked,approval:$('cfg-approval').checked};
+  $('cfg-msg').textContent='שומר...';
+  const r=await api('/tasks/access/config',b);
+  $('cfg-msg').textContent=(r&&r.ok!==false)?'נשמר ✓':((r&&r.error)||'שגיאה');
+  await load(true);
+}
+
 // ── אימות: רק מה שהשרת מאשר ──
 function gsiSetup(tries){
   tries=tries||0;
