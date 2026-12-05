@@ -1,4 +1,4 @@
-<FilesMatch "(index\.html|manifest.*\.json|sw-push\.js)$">
+<FilesMatch "(index\.html|admin\.html|manifest.*\.json|sw-push\.js)$">
     Header set Cache-Control "no-cache, must-revalidate"
     Header set Pragma "no-cache"
     Header set Expires 0
