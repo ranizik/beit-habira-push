@@ -125,7 +125,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 9</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 10</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="panel">
@@ -145,6 +145,7 @@ button.ghost:hover{background:var(--paper)}
           <option value="price">מחיר אחד</option>
           <option value="club">מחיר מועדון + מחיר רגיל</option>
           <option value="multi">1 ב- / 2 ב-</option>
+          <option value="notag">ללא תג — טקסט בלבד</option>
         </select>
       </label>
       <label id="w-main">המספר הראשי
@@ -255,6 +256,7 @@ function write(d){
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
 function bandHTML(d){
+  if(d.mode === "notag") return "";
   if(d.mode === "pct"){
     return '<div class="sg-band"><span class="sg-num" style="font-size:.80em">'+esc(d.main)+
            '%</span><span class="sg-word" style="font-size:.52em">הנחה</span></div>';
@@ -304,6 +306,7 @@ function signHTML(d, size){
   var sFs = fitSize(d.sub, "700", "'Assistant', sans-serif", 0.42*size.fs, avail);
   return '<div class="sign'+(size.card?" card":"")+'" style="width:'+size.w+'px;height:'+size.h+
     'px;font-size:'+size.fs+'px">'+
+    (d.mode === "notag" ? '<div class="sg-grow"></div>' : "")+
     '<div class="sg-head">'+
     '<div class="sg-title" style="font-size:'+tFs+'px">'+esc(d.title)+'</div>'+
     (d.sub ? '<div class="sg-sub" style="font-size:'+sFs+'px">'+esc(d.sub)+'</div>' : "")+
@@ -337,7 +340,7 @@ function render(){
   var d = read();
   el("w-old").hidden = (d.mode !== "club");
   el("w-multi").hidden = (d.mode !== "multi");
-  el("w-main").hidden = (d.mode === "multi");
+  el("w-main").hidden = (d.mode === "multi" || d.mode === "notag");
   el("w-main").firstChild.nodeValue = (d.mode === "pct") ? "אחוז ההנחה" : "המחיר";
 
   var list = activeSizes();
