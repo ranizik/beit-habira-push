@@ -2258,13 +2258,16 @@ async function createList(){
     showToast('הרשימה נוצרה ✓ - לחץ "הזמן" כדי לשלוח קישור');
   }catch(e){ showToast('לא נוצרה: '+e.message); }
 }
+// ספירה בלבד (בלי שמות) - כדי שנדע כמה הזמנות נשלחו מול כמה הצטרפו בפועל
+function countInvite(id){ try{ listsApi('invited',{listId:id}).catch(()=>{}); }catch(e){} }
 async function shareList(){
   const l=myLists[curList]; if(!l||!l.invite){ showToast('רגע, טוען...'); return; }
-  const link=APP_URL+'?join='+curList+'.'+l.invite;
+  const id=curList;
+  const link=APP_URL+'?join='+id+'.'+l.invite;
   const text='הצטרף לרשימת המשימות "'+l.name+'":';
-  if(navigator.share){ try{ await navigator.share({title:'משימות - '+l.name, text, url:link}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
-  try{ await navigator.clipboard.writeText(text+' '+link); showToast('הקישור הועתק - הדבק בוואטסאפ'); }
-  catch(e){ prompt('העתק את הקישור ושלח:', link); }
+  if(navigator.share){ try{ await navigator.share({title:'משימות - '+l.name, text, url:link}); countInvite(id); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  try{ await navigator.clipboard.writeText(text+' '+link); countInvite(id); showToast('הקישור הועתק - הדבק בוואטסאפ'); }
+  catch(e){ prompt('העתק את הקישור ושלח:', link); countInvite(id); }
 }
 async function leaveList(){
   const l=myLists[curList]; if(!l) return;
@@ -2284,6 +2287,8 @@ async function handleJoinLink(){
     const j=await listsApi('join',{listId, invite});
     myLists[listId]=myLists[listId]||{name:j.name};
     switchList(listId);
+    // מי שהגיע בקישור הזמנה ונפתח לו החשבון בשרת - מסירים מיד את מסך "ממתין לאישור"
+    if(j.access==='opened') checkAccess();
     showToast('הצטרפת לרשימה "'+j.name+'" ✓');
     return true;
   }catch(e){ showToast('ההצטרפות נכשלה: '+e.message); return false; }
@@ -3258,7 +3263,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-04h';
+const APP_VERSION='2026-12-06a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());

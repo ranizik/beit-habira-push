@@ -382,3 +382,17 @@ test('אפליקציה: פאנל הניהול הישן הוסר – הלקוחו
   // והכניסה לניהול היא קישור בלבד
   assert.ok(/id="stats-btn"[^>]*onclick="location\.href='\/admin'"/.test(html));
 });
+
+// לופ ההזמנות: אם מי שהוזמן נתקע במסך "ממתין לאישור", ההזמנה מתבזבזת.
+// הבדיקה שומרת על שני החוטים בצד הלקוח: הסרת המסך מיד, וספירת ההזמנה.
+test('אפליקציה: הזמנה פותחת את החשבון מיד ונספרת', () => {
+  const join = grab(/async function handleJoinLink\(\)[\s\S]*?\n}\n/, 'handleJoinLink');
+  assert.match(join, /j\.access\s*===\s*'opened'/, 'הלקוח מזהה שהשרת פתח את החשבון');
+  assert.match(join, /checkAccess\(\)/, 'ומסיר מיד את מסך ההמתנה בלי רענון');
+
+  const share = grab(/async function shareList\(\)[\s\S]*?\n}\n/, 'shareList');
+  const paths = share.match(/countInvite\(/g) || [];
+  assert.ok(paths.length >= 3, 'ההזמנה נספרת בכל מסלול שליחה (שיתוף נייטיב, העתקה, גיבוי) – נמצאו ' + paths.length);
+  assert.ok(share.indexOf('countInvite') > share.indexOf('navigator.share'), 'סופרים רק אחרי שהשיתוף הצליח, לא לפני');
+  assert.match(grab(/function countInvite\([\s\S]*?\n}\n/, 'countInvite'), /listsApi\('invited'/, 'הספירה נשלחת לשרת');
+});

@@ -712,8 +712,34 @@ RENDER.act=async function(){
         +'<td><b>'+esc(u.name||'משתמש')+'</b><div class="muted">'+(u.quiet==null?'לא נכנס מאז ההרשמה':'לא נכנס '+u.quiet+' ימים')+(u.days?' · היה פעיל '+u.days+' ימים':'')+'</div></td>'
         +'<td style="text-align:end">'+(u.push?'<button class="btn p" style="padding:6px 11px;font-size:12px" onclick="wbSend(\''+esc(u.uid)+'\',\''+esc((u.name||'').replace(/\'/g,''))+'\',this)">'+(u.sent?'שלח שוב':'שלח תזכורת')+'</button>':'<span class="muted">אין לו התראות</span>')+'</td>'
         +'</tr>').join('')+'</tbody></table>':'<div class="empty">אין – כולם פעילים 👍</div>')+'</div>'
-    +'</div>';
+    +'</div>'
+    +inviteLoop(s.invites||{});
 };
+// לופ ההזמנות: האם משתמשים מביאים משתמשים, או שכל אחד הוא עבודה ידנית
+function inviteLoop(V){
+  const m=V.d30||{}, all=V.all||{}, bd=V.byDay||[];
+  const any=(all.sent||0)+(all.opened||0)+(all.joined||0);
+  const step=(ic,t,n,sub)=>'<div style="flex:1;min-width:110px;text-align:center;padding:10px 6px">'
+    +'<div style="font-size:19px">'+ic+'</div><div style="font-size:23px;font-weight:800;color:#111827">'+nf(n||0)+'</div>'
+    +'<div style="font-size:12px;font-weight:600;color:#374151">'+t+'</div>'
+    +(sub?'<div style="font-size:11px;color:#6B7280;margin-top:2px">'+sub+'</div>':'')+'</div>';
+  const arrow='<div style="align-self:center;color:#9CA3AF;font-size:17px;padding:0 2px">←</div>';
+  return '<div class="card" style="margin-top:13px"><h3>🔗 לופ ההזמנות</h3>'
+    +'<div class="sub">30 הימים האחרונים. זה המדד שאומר אם האפליקציה מביאה אנשים בעצמה</div>'
+    +(any?'<div style="display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:2px;margin:6px 0 4px">'
+      + step('📤','הזמנות נשלחו',m.sent)
+      + arrow
+      + step('👆','נפתחו',m.opened,m.openPct!=null?m.openPct+'% מהנשלחות':'')
+      + arrow
+      + step('👥','הצטרפו לרשימה',m.joined,m.joinPct!=null?m.joinPct+'% מהפתיחות':'')
+      + arrow
+      + step('✨','משתמשים חדשים',m.users,'נכנסו מיד, בלי אישור ידני')
+      +'</div>'
+      +(bd.some(d=>d.sent||d.joined)?'<div style="margin-top:6px">'+spark(bd.map(d=>d.joined||0),'#7C3AED')+'<div class="muted" style="font-size:11px;text-align:center">הצטרפויות ב-14 הימים האחרונים</div></div>':'')
+      +'<div class="muted" style="font-size:11.5px;margin-top:8px;text-align:center">מאז ומתמיד: '+nf(all.sent||0)+' נשלחו · '+nf(all.joined||0)+' הצטרפו · '+nf(all.users||0)+' משתמשים חדשים</div>'
+      :'<div class="empty">עוד לא נשלחה הזמנה. הכפתור נמצא באפליקציה, ברשימה משותפת ← צרף</div>')
+    +'</div>';
+}
 // שליחת תזכורת החזרה מתוך הפאנל - עם תצוגה מקדימה, בדיוק כמו באפליקציה
 async function wbSend(uid,name,btn){
   const was=btn.textContent; btn.disabled=true; btn.textContent='רגע...';
