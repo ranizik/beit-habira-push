@@ -4,6 +4,13 @@
     Header set Expires 0
 </FilesMatch>
 
+# ── סרטונים: קאש קצר עם אימות מחדש (נוסף 06-12-2026) ──
+# בלי זה הקאש הגיש את הסרטון הישן גם אחרי שהעלינו חדש. 10 דקות
+# חוסכות הורדה חוזרת של מגה-בייט, ובכל זאת שינוי מגיע לכולם מהר.
+<FilesMatch "\.(mp4|webm)$">
+    Header set Cache-Control "public, max-age=600, must-revalidate"
+</FilesMatch>
+
 # קובץ המעקב של ההעלאה האוטומטית (GitHub Actions) - לא נגיש מהאינטרנט
 <Files ".ftp-deploy-sync-state.json">
     Require all denied
