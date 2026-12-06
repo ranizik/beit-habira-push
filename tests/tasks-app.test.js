@@ -363,11 +363,19 @@ test('ניהול: הכתובת /admin מנותבת לדף', () => {
   assert.ok(/RewriteRule \^admin\/\?\$ \/admin\.html/.test(ht), 'יש ניתוב ל-/admin');
 });
 
-test('אפליקציה: קיצור הניהול מוביל ל-/admin ומוצג רק לפי הרשאת gadmin', () => {
+// הסימון gadmin חי בכרטיס הכניסה ולא בחשבון, ולכן הוא נעלם מכרטיס ישן או מכניסה
+// עם קוד מנהל בלבד. אם הכפתור מוסתר במקרה כזה, בעל העסק נשאר בלי דרך להיכנס לניהול.
+test('אפליקציה: קיצור הניהול מוצג לבעל העסק גם כשההרשאה פגה', () => {
   assert.ok(/id="stats-btn"[^>]*onclick="location\.href='\/admin'"/.test(html), 'הכפתור מוביל לפאנל המלא');
   assert.ok(/id="stats-btn"[^>]*style="display:none"/.test(html), 'מוסתר כברירת מחדל');
-  assert.ok(/r\.claims&&r\.claims\.gadmin===true/.test(html), 'נחשף רק לפי ההרשאה מהשרת');
   assert.ok(!/id="adm-btn"/.test(html), 'אין שני כפתורי ניהול');
+  const blk = html.slice(html.indexOf("const sb=document.getElementById('stats-btn')"),
+                         html.indexOf("const sb=document.getElementById('stats-btn')") + 1100);
+  assert.match(blk, /u\.uid==='staff-tasks'/, 'רק חשבון בעל העסק בכלל נבדק');
+  assert.match(blk, /gadmin===true/, 'ההרשאה מהשרת היא שקובעת את התווית');
+  assert.match(blk, /getIdTokenResult\(true\)/, 'כרטיס ישן מרוענן פעם אחת לפני שמחליטים');
+  assert.match(blk, /ניהול – התחבר/, 'בלי הרשאה הכפתור עדיין מוצג, עם הזמנה להתחבר');
+  assert.match(blk, /sb\.style\.display\s*=\s*'';/, 'ההצגה אינה מותנית בהרשאה - אחרת אין דרך חזרה לניהול');
   const out = html.slice(html.indexOf('function stopTasks('), html.indexOf('function stopTasks(') + 900);
   assert.ok(/stats-btn/.test(out), 'מוסתר שוב כשמתנתקים');
 });

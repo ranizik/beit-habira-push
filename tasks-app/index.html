@@ -1520,19 +1520,38 @@ function supThread(t){
     +(t.status==='closed'?'':'<div style="display:flex;gap:6px;margin-top:8px"><input id="sup-r-'+t.id+'" placeholder="תשובה..." style="flex:1;margin:0;padding:8px 10px;font-size:14px"><button type="button" onclick="supReply(\''+t.id+'\')" style="background:#1E1B4B;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:700;font-family:inherit;cursor:pointer">שלח</button></div>')
     +'</div>';
 }
+// סגירת חלון התמיכה. חייבות להיות כמה דרכים החוצה: עם כמה פניות התוכן ארוך
+// מהמסך, וכפתור שנמצא רק בראש החלון נעלם ברגע שגוללים לקרוא.
+function supClose(){
+  document.getElementById('edit-modal')?.remove();
+  document.removeEventListener('keydown', supKey);
+  window.removeEventListener('popstate', supPop);
+  try{ if(history.state && history.state.supModal) history.back(); }catch(e){}
+}
+function supPop(){   // לחיצה על "חזור" או החלקה אחורה - סוגרים בלי לגעת שוב בהיסטוריה
+  document.getElementById('edit-modal')?.remove();
+  document.removeEventListener('keydown', supKey);
+  window.removeEventListener('popstate', supPop);
+}
+function supKey(e){ if(e.key==='Escape') supClose(); }
 async function showSupport(){
   document.getElementById('edit-modal')?.remove();
   const ov=document.createElement('div'); ov.className='modal-overlay'; ov.id='edit-modal';
-  ov.innerHTML='<div class="modal" style="max-width:460px;max-height:88vh;overflow:auto">'
-    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">'
+  // width:min() + box-sizing משאירים רצועת רקע שאפשר ללחוץ עליה כדי לסגור.
+  // בלי זה החלון רחב מהמסך בטלפון ואין לאן ללחוץ.
+  ov.innerHTML='<div class="modal" style="width:min(94vw,460px);max-width:none;box-sizing:border-box;max-height:88vh;overflow:auto;position:relative">'
+    +'<div style="display:flex;align-items:center;gap:8px;position:sticky;top:-20px;z-index:2;background:#fff;margin:-20px -20px 12px;padding:16px 20px 10px;border-radius:20px 20px 0 0">'
     +'<div style="flex:1;font-weight:800;font-size:16px;color:#1E1B4B">💬 תכל׳ס, מה הבעיה?</div>'
-    +'<button type="button" onclick="document.getElementById(\'edit-modal\').remove()" aria-label="סגור" style="width:36px;height:36px;flex:none;border-radius:50%;border:0;background:#F4F3FB;color:#1E1B4B;font-size:18px;font-family:inherit;cursor:pointer">✕</button></div>'
+    +'<button type="button" onclick="supClose()" aria-label="סגור" style="width:36px;height:36px;flex:none;border-radius:50%;border:0;background:#F4F3FB;color:#1E1B4B;font-size:18px;font-family:inherit;cursor:pointer">✕</button></div>'
     +'<div style="font-size:13.5px;color:#5B5B76;line-height:1.55;margin-bottom:10px">כתוב מה לא עובד ונחזור אליך. נתוני הבדיקה הטכנית של המכשיר יישלחו יחד עם הפנייה, בלי תוכן המשימות.</div>'
     +'<textarea id="sup-text" rows="3" placeholder="מה לא עובד?" style="width:100%;box-sizing:border-box;font-family:inherit;font-size:15px;padding:10px;border:1px solid #E2E1F0;border-radius:12px;resize:vertical"></textarea>'
-    +'<div class="modal-btns" style="margin-top:10px"><button class="btn-cancel" onclick="document.getElementById(\'edit-modal\').remove()">סגור</button><button class="btn-save" id="sup-send">שלח</button></div>'
-    +'<div id="sup-list" style="margin-top:14px"></div></div>';
-  document.body.appendChild(ov); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+    +'<div class="modal-btns" style="margin-top:10px"><button class="btn-cancel" onclick="supClose()">סגור</button><button class="btn-save" id="sup-send">שלח</button></div>'
+    +'<div id="sup-list" style="margin-top:14px"></div>'
+    +'<div style="text-align:center;margin-top:14px"><button type="button" onclick="supClose()" style="background:#F4F3FB;border:0;border-radius:12px;padding:11px 28px;font-size:15px;font-weight:700;color:#1E1B4B;font-family:inherit;cursor:pointer">סגור</button></div></div>';
+  document.body.appendChild(ov); ov.addEventListener('click',e=>{ if(e.target===ov) supClose(); });
   document.getElementById('sup-send').onclick=supSend;
+  document.addEventListener('keydown', supKey);
+  try{ history.pushState({supModal:1},''); window.addEventListener('popstate', supPop); }catch(e){}
   supLoad();
 }
 async function supLoad(){
@@ -2484,10 +2503,20 @@ function startTasks(u){
   if(u.uid==='staff-tasks' || /^ranizik@gmail\.com$/i.test(u.email||'')) markAdminDevice();
   curUser=u; registerPush(true); setTimeout(showMovedBanner,1500); setTimeout(maybeGuestNudge,4000); checkConsent(); watchLists(); gcalServerStatus(); statsPing(); checkAccess(); maybeFirstHelp(); setTimeout(syncLangFromServer,2500); loadOrg().then(handleOrgJoinLink); setTimeout(notifNudge,3000); setTimeout(()=>{try{supCheck();}catch(e){}},2000);
   const ob=document.getElementById('org-btn'); if(ob) ob.style.display='';
-  // קישור לפאנל הניהול (/admin). מוצג רק למי שהשרת נתן לו הרשאת gadmin - וזו הסתרה בלבד:
-  // ההגנה האמיתית היא בשרת, שלא מחזיר שום נתון ניהול בלי אימות מחדש.
+  // קישור לפאנל הניהול (/admin). זו הסתרה בלבד - ההגנה האמיתית היא בשרת,
+  // שלא מחזיר שום נתון ניהול בלי אימות טוקן גוגל והרשאת gadmin.
+  // הסימון gadmin חי בכרטיס הכניסה ולא בחשבון (בכוונה: מי שנכנס עם קוד המנהל
+  // בלבד לא אמור לראות נתוני משתמשים). לכן הוא יכול להיעדר מכרטיס ישן שבמטמון,
+  // או מכניסה עם קוד בלבד. במקרה כזה עדיין מציגים את הכפתור, רק עם תווית אחרת -
+  // בלי זה בעל העסק נשאר בלי שום דרך להיכנס חזרה לניהול.
   (async()=>{ const sb=document.getElementById('stats-btn'); if(!sb) return;
-    try{ const r=await u.getIdTokenResult(); sb.style.display=(u.uid==='staff-tasks'&&r.claims&&r.claims.gadmin===true)?'':'none'; }catch(e){ sb.style.display='none'; } })();
+    if(!(u.uid==='staff-tasks' || /^ranizik@gmail\.com$/i.test(u.email||''))){ sb.style.display='none'; return; }
+    let ok=false;
+    try{ ok=(((await u.getIdTokenResult()).claims)||{}).gadmin===true; }catch(e){}
+    if(!ok){ try{ ok=(((await u.getIdTokenResult(true)).claims)||{}).gadmin===true; }catch(e){} } // כרטיס ישן - מרעננים פעם אחת
+    sb.textContent = ok ? '📊 ניהול' : '📊 ניהול – התחבר';
+    sb.style.display='';
+  })();
   curList=null; tasksRef=listTasksRef(null); tasksStarted=true; subscribeTasks(); renderLists();
   handleJoinLink(); // בפתיחה תמיד מתחילים ב"שלי" (לא ברשימה האחרונה שהייתה פתוחה)
 }
@@ -3263,7 +3292,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-06c';
+const APP_VERSION='2026-12-06d';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
