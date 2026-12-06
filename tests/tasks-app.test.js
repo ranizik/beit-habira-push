@@ -404,3 +404,15 @@ test('אפליקציה: הזמנה פותחת את החשבון מיד ונספ�
   assert.ok(share.indexOf('countInvite') > share.indexOf('navigator.share'), 'סופרים רק אחרי שהשיתוף הצליח, לא לפני');
   assert.match(grab(/function countInvite\([\s\S]*?\n}\n/, 'countInvite'), /listsApi\('invited'/, 'הספירה נשלחת לשרת');
 });
+
+// קוד ההזמנה נתפס פעם אחת בטעינה. אם בדיקת ההרשאה לא מקבלת אותו, השרת לא יודע
+// שמדובר במוזמן ושולח לבעל העסק בקשת אישור על מישהו שנכנס ממילא שנייה אחר כך.
+test('אפליקציה: קוד ההזמנה מגיע גם לבדיקת ההרשאה', () => {
+  assert.match(html, /const JOIN_CODE=\(\(\)=>\{/, 'הקוד נתפס פעם אחת בטעינה');
+  const cap = html.slice(html.indexOf('const JOIN_CODE='), html.indexOf('const JOIN_CODE=') + 320);
+  assert.match(cap, /URLSearchParams\(location\.search\)\.get\('join'\)/, 'מהכתובת');
+  assert.match(cap, /localStorage\.getItem\('tasks_pending_join'\)/, 'או מהאחסון, אחרי התחברות');
+  assert.match(html, /accessApi\('me',\s*JOIN_CODE\?\{join:JOIN_CODE\}:null\)/, 'ונשלח לבדיקת ההרשאה');
+  const hj = html.slice(html.indexOf('async function handleJoinLink()'), html.indexOf('async function handleJoinLink()') + 260);
+  assert.match(hj, /let p=JOIN_CODE;/, 'ההצטרפות משתמשת באותו קוד שנתפס, ולא קוראת מחדש אחרי שנוקה');
+});

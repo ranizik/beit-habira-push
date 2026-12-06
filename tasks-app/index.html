@@ -2298,9 +2298,13 @@ async function leaveList(){
   try{ await listsApi('leave',{listId:id}); switchList(null); showToast('יצאת מהרשימה'); }
   catch(e){ showToast('שגיאה: '+e.message); }
 }
+// נתפס פעם אחת בטעינת העמוד, לפני שהכתובת או האחסון מתנקים. בדיקת ההרשאה
+// צריכה את זה כדי שהשרת ידע שמדובר במוזמן ולא ייצור בקשת אישור מיותרת.
+const JOIN_CODE=(()=>{ try{
+  return new URLSearchParams(location.search).get('join') || localStorage.getItem('tasks_pending_join') || '';
+}catch(e){ try{ return new URLSearchParams(location.search).get('join')||''; }catch(e2){ return ''; } } })();
 async function handleJoinLink(){
-  let p=new URLSearchParams(location.search).get('join');
-  if(!p){ try{ p=localStorage.getItem('tasks_pending_join'); }catch(e){} }
+  let p=JOIN_CODE;
   try{ localStorage.removeItem('tasks_pending_join'); }catch(e){}
   if(!p) return false;
   history.replaceState(null,'',location.pathname);
@@ -2375,7 +2379,7 @@ const escA=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const waLink=(phone,text)=>'https://wa.me/'+String(phone||'').replace(/\D/g,'').replace(/^0/,'972')+'?text='+encodeURIComponent(text);
 async function checkAccess(){
   if(!curUser) return;
-  const j=await accessApi('me');
+  const j=await accessApi('me', JOIN_CODE?{join:JOIN_CODE}:null);
   if(!j||!j.ok){ return; } // תקלה בשרת - לא נועלים
   accessInfo=j;
   if(j.allowed) hideLocked(); else showLocked(j);
@@ -3295,7 +3299,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-06e';
+const APP_VERSION='2026-12-06f';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
