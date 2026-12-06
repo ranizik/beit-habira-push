@@ -1432,7 +1432,10 @@ async function showDoctor(){
   // 4 הרשאת שימוש
   if(accessInfo){
     if(accessInfo.allowed===false) add('fail','הגישה סגורה', accessInfo.reason||'יש לפנות לבעל העסק.');
-    else if(accessInfo.until!=null && accessInfo.daysLeft<=3) add('warn','הגישה עומדת להסתיים','נשארו '+accessInfo.daysLeft+' ימים.');
+    // daysLeft חוזר null כשתקופת ההרצה החופשית פעילה (אז אף אחד לא ננעל).
+    // null<=3 הוא true ב-JS, ובלי הבדיקה המפורשת יצאה ההודעה "נשארו null ימים".
+    else if(accessInfo.until!=null && !accessInfo.freeMode && typeof accessInfo.daysLeft==='number' && accessInfo.daysLeft<=3)
+      add('warn','הגישה עומדת להסתיים','נשארו '+accessInfo.daysLeft+' '+(accessInfo.daysLeft===1?'יום':'ימים')+'.');
     else add('ok','הרשאת שימוש','פעילה');
   }
 
@@ -3292,7 +3295,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-06d';
+const APP_VERSION='2026-12-06e';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
