@@ -68,6 +68,9 @@ button{font-family:inherit}
 .top .sp{flex:1}
 .tbtn{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:16px;position:relative}
 .tbtn .dot{position:absolute;top:-5px;inset-inline-end:-5px;background:var(--bad);color:#fff;font-size:10.5px;font-weight:800;min-width:18px;height:18px;line-height:18px;border-radius:9px;padding:0 4px}
+/* חזרה לאפליקציה. /admin הוא דף נפרד, ובלי הקישור הזה - ובאפליקציה מותקנת
+   גם בלי כפתור "חזור" של דפדפן - אין ממנו שום דרך חזרה לתכל׳ס. */
+.tbtn.back{width:auto;padding:0 12px;display:inline-flex;align-items:center;gap:6px;height:38px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap}
 .body{padding:18px;flex:1}
 h2.pg{font-size:20px;margin:0 0 3px}
 p.pgs{font-size:13.5px;color:var(--mut);margin:0 0 16px}
@@ -127,6 +130,23 @@ table.tb tr:last-child td{border-bottom:0}
   .nav .dot{position:absolute;top:2px;inset-inline-end:8px;margin:0}
   .body{padding:14px 14px 86px}
   .top{padding:9px 14px}
+  .tbtn.back span{display:none}            /* בנייד רק החץ, שלא יידחק את הכותרת */
+  .tbtn.back{padding:0 11px}
+  /* טבלאות רחבות (יומן פעולות, פעילות) גלשו והזיזו את כל העמוד הצידה.
+     עכשיו הטבלה עצמה גוללת בתוך הכרטיס, והעמוד נשאר במקום. */
+  .card:has(table.tb){overflow-x:auto}
+  /* ── יומן הפעולות הופך לכרטיס לכל שורה, כמו טבלת המשתמשים ──
+     ארבע עמודות ב-390 פיקסלים דחסו כל שם לשלוש שורות. */
+  table.tb.lg,table.tb.lg tbody,table.tb.lg tr,table.tb.lg td{display:block;width:100%}
+  table.tb.lg thead{display:none}
+  table.tb.lg tr{border:1px solid var(--line);border-radius:14px;background:#fff;padding:10px 12px;margin:0 0 9px}
+  table.tb.lg td{border:0;padding:3px 0;display:flex;align-items:baseline;gap:8px;font-size:13px}
+  table.tb.lg td:empty{display:none}
+  table.tb.lg td::before{color:var(--mut);font-size:12px;font-weight:700;flex:0 0 58px}
+  table.tb.lg td:nth-child(1)::before{content:"מתי"}
+  table.tb.lg td:nth-child(2)::before{content:"פעולה"}
+  table.tb.lg td:nth-child(3)::before{content:"על מי"}
+  table.tb.lg td:nth-child(4)::before{content:"פרטים"}
   /* ── טבלת המשתמשים הופכת לכרטיס לכל משתמש ── */
   table.ut,table.ut tbody,table.ut tr,table.ut td{display:block;width:100%}
   table.ut thead{display:none}
@@ -174,6 +194,7 @@ table.tb tr:last-child td{border-bottom:0}
       <div class="who"><div class="av" id="av">ר</div>
         <div><div class="nm" id="nm">—</div><div class="rl"><span class="live"></span> מנהל ראשי</div></div></div>
       <div class="sp"></div>
+      <a class="tbtn back" href="/" title="חזרה לתכל׳ס">↩︎<span>תכל׳ס</span></a>
       <button class="tbtn" id="bell" title="התראות">🔔</button>
       <button class="tbtn" id="out" title="יציאה">⎋</button>
     </header>
@@ -842,12 +863,13 @@ async function drawLog(){
     +'<input id="l-q" value="'+esc(lq.q)+'" placeholder="חיפוש בטקסט החופשי" style="flex:1;min-width:180px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:inherit;font-size:13.5px">'
     +'<select id="l-act" style="border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-family:inherit;font-size:13px;background:#fff">'
       +'<option value="">כל הפעולות</option>'+(r.actions||[]).map(a=>'<option value="'+esc(a)+'"'+(a===lq.action?' selected':'')+'>'+esc(ACT_HE[a]||a)+'</option>').join('')+'</select>'
-    +'<span class="muted">מ־</span>'+inp('l-from',lq.from,'','date')
-    +'<span class="muted">עד</span>'+inp('l-to',lq.to,'','date')
+    // התווית והתאריך נשארים יחד כששורת הסינון נשברת לשתי שורות בנייד
+    +'<span style="display:inline-flex;align-items:center;gap:6px"><span class="muted">מ־</span>'+inp('l-from',lq.from,'','date')+'</span>'
+    +'<span style="display:inline-flex;align-items:center;gap:6px"><span class="muted">עד</span>'+inp('l-to',lq.to,'','date')+'</span>'
     +'<button class="btn g" id="l-clear">נקה</button>'
     +'</div><div class="muted" style="margin-top:8px">'+nf(rows.length)+' רשומות'+(r.total>rows.length?' מתוך '+nf(r.total):'')+'</div></div>'
     +'<div class="card" style="padding:6px 10px">'
-    +(rows.length?'<table class="tb"><thead><tr><th>מתי</th><th>פעולה</th><th>על מי</th><th>פרטים</th></tr></thead><tbody>'
+    +(rows.length?'<table class="tb lg"><thead><tr><th>מתי</th><th>פעולה</th><th>על מי</th><th>פרטים</th></tr></thead><tbody>'
       +rows.map(x=>'<tr><td class="muted" style="white-space:nowrap">'+dtstr(x.at)+'</td>'
         +'<td><span class="tag '+(x.action==='user.delete'?'t-bad':'t-nu')+'">'+esc(ACT_HE[x.action]||x.action)+'</span></td>'
         +'<td>'+(x.uid?'<button class="btn g" style="padding:4px 9px;font-size:12px" onclick="openUser(\''+esc(x.uid)+'\')">'+esc(x.name||x.uid)+'</button>':'<span class="muted">—</span>')+'</td>'
