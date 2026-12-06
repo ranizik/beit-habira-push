@@ -1309,7 +1309,7 @@ const HELP_CONTENT={he:[
   ['👋 מה זה תכל׳ס',`<div>אפליקציית משימות בעברית: לוחצים על המיקרופון, אומרים משפט אחד – והמשימה נרשמת עם תאריך, שעה ודחיפות. בזמן שנקבע מגיעה תזכורת לטלפון.<br>אפשר גם להקליד, לנהל <b>רשימות משותפות</b> עם משפחה או צוות, ולסנכרן ליומן Google.</div>`],
   ['🔑 כניסה והרשמה',`<div>שתי אפשרויות:<br>• <b>כניסה עם Google</b> – החשבון זמין מכל מכשיר.<br>• <b>המשך בלי Google</b> – רק שם. החשבון נשמר <b>במכשיר הזה</b>; בהחלפת טלפון או מחיקת נתוני הדפדפן לא תוכל לחזור אליו.<br>נכנסת בלי Google? אפשר בכל רגע ללחוץ על <b>"👤 בלי Google · חבר חשבון לגיבוי"</b> מתחת לברכה – המשימות נשמרות.<br>בתקופות מסוימות משתמש חדש ממתין לאישור – יופיע מסך "הבקשה נשלחה" עם כפתור וואטסאפ.</div>`],
   ['🎬 סרטון: איך מתקינים (אייפון וגלקסי)',`<div>37 שניות, שלב אחרי שלב:</div>
-  <video src="v-install.mp4?v=2026-12-06b" poster="v-install-poster.jpg" controls playsinline preload="none" style="width:100%;border-radius:14px;margin-top:8px;background:#1E1B4B"></video>
+  <video src="v-install.mp4?v=2026-12-06c" poster="v-install-poster.jpg" controls playsinline preload="none" style="width:100%;border-radius:14px;margin-top:8px;background:#1E1B4B"></video>
   <div style="font-size:12.5px;color:#8A88A8;margin-top:6px">אין וידאו? ההוראות בכתב בסעיף הבא.</div>`],
   ['📲 התקנה במסך הבית',`<div><b>📱 אייפון (רק ב-Safari):</b><br>
   1. נכנסים ל-tachlesapps.com ב-<b>Safari</b><br>
@@ -3263,7 +3263,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-06b';
+const APP_VERSION='2026-12-06c';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
