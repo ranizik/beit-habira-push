@@ -1432,7 +1432,8 @@ async function showDoctor(){
   // 4 הרשאת שימוש
   if(accessInfo){
     if(accessInfo.allowed===false) add('fail','הגישה סגורה', accessInfo.reason||'יש לפנות לבעל העסק.');
-    else if(accessInfo.until!=null && accessInfo.daysLeft<=3) add('warn','הגישה עומדת להסתיים','נשארו '+accessInfo.daysLeft+' ימים.');
+    else if(accessInfo.until!=null && Number.isFinite(accessInfo.daysLeft) && accessInfo.daysLeft<=3)
+      add('warn','הגישה עומדת להסתיים', accessInfo.daysLeft<=0?'הגישה נגמרת היום.':accessInfo.daysLeft===1?'נשאר יום אחד.':'נשארו '+accessInfo.daysLeft+' ימים.');
     else add('ok','הרשאת שימוש','פעילה');
   }
 
@@ -2982,6 +2983,9 @@ function calDot(t,isLate){ return isLate(t)?'late':t.done?'done':(t.pri==='high'
 // לחיצה ארוכה מרימה את המשימה, גוררים ומשחררים על יום. עובד גם במגע וגם בעכבר,
 // כי מנגנון הגרירה המובנה של הדפדפן לא נתמך בטלפונים.
 let dgStart=null, dgId=null, dgGhost=null, dgTimer=null, dgOver=null, dgOn=false, dgScroll=0;
+// מחזיקים משימה בקצה הימני/השמאלי של המסך - היומן מדפדף שבוע (או חודש) לבד
+let dgPage=0, dgPageDir=0;
+function dgPageStop(){ if(dgPage){ clearInterval(dgPage); dgPage=0; } dgPageDir=0; }
 function dgClear(){
   if(dgTimer){ clearTimeout(dgTimer); dgTimer=null; }
   if(dgGhost){ dgGhost.remove(); dgGhost=null; }
@@ -2990,6 +2994,7 @@ function dgClear(){
   document.body.classList.remove('cal-dragging');
   document.body.style.touchAction='';
   if(dgScroll){ cancelAnimationFrame(dgScroll); dgScroll=0; }
+  dgPageStop();
   dgStart=null; dgId=null; dgOn=false;
 }
 function dgLift(x,y){
@@ -3019,6 +3024,20 @@ function dgTo(x,y){
     const step=()=>{ if(!dgOn){ dgScroll=0; return; } window.scrollBy(0, top?-12:12); dgScroll=requestAnimationFrame(step); };
     dgScroll=requestAnimationFrame(step);
   } else if(!top&&!bot&&dgScroll){ cancelAnimationFrame(dgScroll); dgScroll=0; }
+  // קצה אופקי: שמאל = קדימה, ימין = אחורה (ממשק בעברית)
+  const dir = x<36 ? 1 : (x>window.innerWidth-36 ? -1 : 0);
+  if(dir!==dgPageDir){
+    dgPageStop();
+    if(dir){
+      dgPageDir=dir;
+      dgPage=setInterval(()=>{
+        if(!dgOn){ dgPageStop(); return; }
+        if(dgOver){ dgOver.classList.remove('cal-over'); dgOver=null; }
+        calMove(dir);
+        try{ if(navigator.vibrate) navigator.vibrate(10); }catch(e){}
+      },700);
+    }
+  }
 }
 // ידית הגרירה: סימן של יד, כדי שיהיה ברור שתופסים כאן
 const GRIP_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 0 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.9L7 15"/></svg>';
@@ -3063,6 +3082,27 @@ document.addEventListener('pointerup',()=>{
   dgClear();
 });
 document.addEventListener('pointercancel',dgClear);
+// ── החלקה אופקית על היומן: שבוע/חודש הבא או הקודם ──
+let swX=0, swY=0, swOn=false;
+document.addEventListener('pointerdown',e=>{
+  swOn=false;
+  if(typeof calView==='undefined'||calView==='list') return;
+  if(e.pointerType==='mouse') return;
+  if(!e.target.closest||!e.target.closest('.cal-week,.cal-grid,.cal-dow,.cal-nav .cal-m')) return;
+  swX=e.clientX; swY=e.clientY; swOn=true;
+},{passive:true});
+document.addEventListener('pointermove',e=>{
+  if(!swOn||dgOn) return;
+  const dx=e.clientX-swX, dy=e.clientY-swY;
+  if(Math.abs(dy)>42){ swOn=false; return; }
+  if(Math.abs(dx)>58&&Math.abs(dx)>Math.abs(dy)*1.6){
+    swOn=false;
+    calMove(dx<0?1:-1);
+    try{ if(navigator.vibrate) navigator.vibrate(8); }catch(e){}
+  }
+},{passive:true});
+document.addEventListener('pointerup',()=>{ swOn=false; },{passive:true});
+document.addEventListener('pointercancel',()=>{ swOn=false; },{passive:true});
 function calHtml(list, card, c){
   const today=c.today;
   if(!calPick) calPick=today;
@@ -3172,7 +3212,7 @@ function render(){
     const h=new Date().getHours(), hi=h<5?'לילה טוב':h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב';
     const nm=curUser?(curUser.uid==='staff-tasks'?'רני':String(curUser.displayName||'').split(' ')[0]):'';
     const all=Object.values(tasks).filter(t=>t&&!t.done), nT=all.filter(t=>t.date===today&&!isLate(t)).length, nL=all.filter(isLate).length;
-    const A=accessInfo, trialNote=(A&&A.allowed&&A.until!=null&&A.daysLeft<=3)?'<div style="margin-top:8px;display:inline-block;background:rgba(255,90,95,.18);color:#FFD7D8;border-radius:10px;padding:5px 10px;font-size:13px">⏳ '+(A.plan==='paid'?'המנוי נגמר':'הניסיון נגמר')+(A.daysLeft<=1?' מחר':' בעוד '+A.daysLeft+' ימים')+'</div>':'';
+    const A=accessInfo, trialNote=(A&&A.allowed&&A.until!=null&&Number.isFinite(A.daysLeft)&&A.daysLeft<=3)?'<div style="margin-top:8px;display:inline-block;background:rgba(255,90,95,.18);color:#FFD7D8;border-radius:10px;padding:5px 10px;font-size:13px">⏳ '+(A.plan==='paid'?'המנוי נגמר':'הניסיון נגמר')+(A.daysLeft<=0?' היום':A.daysLeft===1?' מחר':' בעוד '+A.daysLeft+' ימים')+'</div>':'';
     g.innerHTML='<b>'+hi+(nm?', '+esc(nm):'')+'</b><span>'+(nT?nT+' משימות להיום':'אין משימות להיום')+(nL?' · '+nL+' באיחור':'')+'</span>'+trialNote
       +(isGuest()?'<div><button onclick="showGuestLink()" style="margin-top:8px;background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:5px 10px;font-size:13px;font-family:inherit;cursor:pointer">👤 בלי Google · חבר חשבון לגיבוי</button></div>':'');
   }
@@ -3258,7 +3298,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-04h';
+const APP_VERSION='2026-12-06a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
