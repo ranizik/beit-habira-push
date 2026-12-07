@@ -442,3 +442,16 @@ test('ניהול: יש חזרה לאפליקציה, והיומן לא מגלש �
   assert.match(ADMIN, /table\.tb\.lg thead\{display:none\}/, 'יומן הפעולות הופך לכרטיסים בנייד');
   assert.match(ADMIN, /<table class="tb lg">/, 'והטבלה באמת נושאת את הסימון');
 });
+
+// "כניסות ביום" הוא מספר מוחלט - הוא עולה כשנרשמים עוד אנשים גם אם איש לא
+// משתמש יותר. האחוז מהרשומים הוא המדד האמיתי, והוא אבד כשהוסר הפאנל הישן.
+test('ניהול: אחוז מהרשומים שנכנסו חזר למסך הפעילות', () => {
+  assert.match(ADMIN, /function usageRate\(P, D\)/, 'יש פונקציה שמציגה את האחוז');
+  assert.match(ADMIN, /\+usageRate\(s\.pct\|\|\[\], dep\)/, 'והיא מחוברת למסך הפעילות');
+  const f = ADMIN.slice(ADMIN.indexOf('function usageRate(P, D)'), ADMIN.indexOf("function usageRate(P, D)") + 3400);
+  assert.match(f, /x\.active\+' מתוך '\+x\.registered/, 'כל עמודה אומרת כמה נכנסו מתוך כמה רשומים');
+  assert.match(f, /stroke-dasharray/, 'קו 50% מקווקו, כמו בתצוגה הישנה');
+  assert.match(f, /D\.habit/, 'וכמה נכנסו 3+ ימים השבוע');
+  assert.match(f, /D\.stickiness/, 'ומדד הדביקות');
+  assert.match(f, /text-anchor="end"/, 'תוויות הציר בפנים ולא נחתכות בקצה');
+});

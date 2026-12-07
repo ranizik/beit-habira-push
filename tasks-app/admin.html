@@ -716,6 +716,7 @@ RENDER.act=async function(){
     +'<div class="card"><h3>👣 כניסות ביום</h3><div class="sub">כמה משתמשים נכנסו בכל יום</div>'
       +(days.length>1?lineChart(days,'active','#F59E0B','כניסות ביום'):'<div class="empty">אין נתונים</div>')+'</div>'
     +'</div>'
+    +usageRate(s.pct||[], dep)
     +'<div class="grid g4" style="margin-bottom:13px">'
     + kpi('נאמנים',nf(R.core),'5+ ימי שימוש, נכנסו השבוע','#047857')
     + kpi('מתחילים להיעלם',nf(R.atRisk),'היו פעילים, שבוע בלי כניסה','#B45309')
@@ -736,6 +737,42 @@ RENDER.act=async function(){
     +'</div>'
     +inviteLoop(s.invites||{});
 };
+// ── כמה אחוז מהרשומים באמת נכנסים ──
+// "כניסות ביום" הוא מספר מוחלט, והוא עולה כשנרשמים עוד אנשים גם אם אף אחד לא
+// משתמש יותר. זה היחס: כמה נכנסו מתוך כמה שהיו רשומים באותו יום.
+function usageRate(P, D){
+  const first = P.findIndex(d=>d.registered>0);
+  const d = first<0 ? [] : P.slice(first);
+  if(d.length<2) return '<div class="card" style="margin-bottom:13px"><h3>📊 אחוז מהרשומים שנכנסו</h3><div class="empty">עוד אין מספיק ימים</div></div>';
+  const last = d[d.length-1], w = d.slice(-7);
+  const avg7 = Math.round(w.reduce((a,x)=>a+x.pct,0)/w.length);
+  const prev7 = d.length>=14 ? Math.round(d.slice(-14,-7).reduce((a,x)=>a+x.pct,0)/7) : null;
+  const col = p => p>=50?'#10B981' : p>=20?'#6366F1' : '#C7C5F0';
+  const W=560,H=180,PL=38,PB=20, bw=(W-PL-8)/d.length;   // PL מספיק רחב ל-"100%"
+  const y = p => 8+(1-p/100)*(H-PB-14);
+  const every = Math.max(1,Math.ceil(d.length/6));
+  const chart = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="אחוז מהרשומים שנכנסו בכל יום">'
+    + [0,50,100].map(t=>'<g><line x1="'+PL+'" x2="'+(W-8)+'" y1="'+y(t)+'" y2="'+y(t)+'" stroke="#EEF0F6"'+(t===50?' stroke-dasharray="4 4"':'')+'/>'
+      +'<text x="'+(PL-5)+'" y="'+(y(t)+4)+'" font-size="10" fill="#9AA0AE" text-anchor="end" direction="ltr">'+t+'%</text></g>').join('')
+    + d.map((x,i)=>{ const hh=Math.max(x.pct?2:0,(H-PB-14)*x.pct/100);
+        return '<rect x="'+(PL+i*bw+bw*0.15).toFixed(1)+'" y="'+(H-PB-hh).toFixed(1)+'" width="'+(bw*0.7).toFixed(1)+'" height="'+hh.toFixed(1)
+          +'" rx="2" fill="'+col(x.pct)+'"><title>'+x.day.slice(5).split('-').reverse().join('/')+': '+x.pct+'% ('+x.active+' מתוך '+x.registered+')</title></rect>'; }).join('')
+    + d.map((x,i)=>i%every?'':'<text x="'+(PL+i*bw+bw/2).toFixed(1)+'" y="'+(H-5)+'" font-size="10" fill="#9AA0AE" text-anchor="middle" direction="ltr">'
+        +x.day.slice(5).split('-').reverse().join('/')+'</text>').join('')
+    +'</svg>';
+  const box=(v,l,sub)=>'<div style="background:#F7F8FC;border-radius:12px;padding:11px 9px;text-align:center">'
+    +'<div style="font-size:22px;font-weight:800;color:var(--ink)">'+v+'</div>'
+    +'<div style="font-size:12.5px;font-weight:600">'+l+'</div><div class="muted" style="font-size:11px">'+sub+'</div></div>';
+  return '<div class="card" style="margin-bottom:13px"><h3>📊 אחוז מהרשומים שנכנסו</h3>'
+    +'<div class="sub">כמה נכנסו מתוך כמה שהיו רשומים באותו יום. הקו המקווקו = 50%</div>'
+    +'<div class="grid g3" style="margin:4px 0 12px">'
+      + box(last.pct+'%','היום',last.active+' מתוך '+last.registered+' רשומים')
+      + box(avg7+'%','ממוצע השבוע',prev7==null?'שבוע ראשון':(avg7>=prev7?'▲ ':'▼ ')+Math.abs(avg7-prev7)+' נק׳ מהשבוע שעבר')
+      + box((D.habit||0)+'/'+(D.users||0),'בהרגל קבוע','נכנסו 3+ ימים השבוע')
+    +'</div>'+chart
+    +'<div class="muted" style="margin-top:9px;font-size:12px">דביקות: '+(D.stickiness||0)+'% מהפעילים בחודש נכנסים ביום ממוצע · '
+      +(D.tasksPerActiveDay||0)+' משימות למשתמש ביום שהוא פעיל</div></div>';
+}
 // לופ ההזמנות: האם משתמשים מביאים משתמשים, או שכל אחד הוא עבודה ידנית
 function inviteLoop(V){
   const m=V.d30||{}, all=V.all||{}, bd=V.byDay||[];
