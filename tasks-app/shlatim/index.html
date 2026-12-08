@@ -52,6 +52,8 @@
 .sg-foottext{flex-grow:1;min-width:0;text-align:start}
 .sg-foottext > div + div{margin-top:.14em}
 .sg-stock{font-weight:700;color:var(--cream)}
+.sg-dates{font-weight:700;color:var(--sand)}
+.sg-legal{color:#E8DBCB;opacity:.85;line-height:1.3}
 .sg-warn{color:#F6EDE0}
 .sign.card .sg-logo{width:1.20em;height:1.20em}
 .sign.card .sg-logo img{width:1.04em;height:1.04em}
@@ -135,7 +137,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 12</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 13</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -214,6 +216,18 @@ button.ghost:hover{background:var(--paper)}
       </label>
     </div>
 
+    <div class="row">
+      <label>המבצע מתאריך
+        <input id="f-from" type="date">
+      </label>
+      <label>עד תאריך
+        <input id="f-to" type="date">
+      </label>
+      <label>תנאי מבצע (ריק = ללא)
+        <input id="f-legal" value="המבצע כפוף למלאי. החברה רשאית לשנות או לבטל את המבצע בכל עת.">
+      </label>
+    </div>
+
     <div class="sizes" id="sizes">
       <span class="sizes-lbl">גדלים:</span>
       <label class="chip"><input type="checkbox" id="s-sm" checked><span>כרטיסייה 120×80</span></label>
@@ -256,7 +270,7 @@ var SIZES = [
 ];
 var WARN = "אזהרה: צריכה מופרזת של אלכוהול מסוכנת ומזיקה לבריאות";
 var DEFAULTS = {title:"חיסול", sub:"כל היינות במדף זה", mode:"pct", main:"20", old:"119.60",
-                q1:"1", p1:"49.90", q2:"2", p2:"80", c1:"", c2:"", align:"start", stock:"בזמן שהמלאי נמשך",
+                q1:"1", p1:"49.90", q2:"2", p2:"80", c1:"", c2:"", align:"start", from:"", to:"", legal:"המבצע כפוף למלאי. החברה רשאית לשנות או לבטל את המבצע בכל עת.", stock:"בזמן שהמלאי נמשך",
                 note:"על המחיר המצוין על גבי הבקבוק", foot:"warn"};
 var KEY = "bhb-signs-v1";
 var el = function(id){ return document.getElementById(id); };
@@ -268,6 +282,7 @@ function read(){
           q2:el("f-q2").value, p2:el("f-p2").value,
           c1:el("f-c1").value, c2:el("f-c2").value,
           align:el("f-align").value,
+          from:el("f-from").value, to:el("f-to").value, legal:el("f-legal").value,
           stock:el("f-stock").value,
           note:el("f-note").value, foot:el("f-foot").value};
 }
@@ -278,9 +293,25 @@ function write(d){
   el("f-q2").value=d.q2; el("f-p2").value=d.p2;
   el("f-c1").value=d.c1; el("f-c2").value=d.c2;
   el("f-align").value=d.align;
+  el("f-from").value=d.from; el("f-to").value=d.to; el("f-legal").value=d.legal;
   el("f-stock").value=d.stock;
   el("f-note").value=d.note; el("f-foot").value=d.foot;
 }
+function dmy(iso){
+  if(!iso) return "";
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if(!m) return "";
+  return (+m[3]) + "." + (+m[2]) + "." + m[1].slice(2);
+}
+
+function datesLine(d){
+  var a = dmy(d.from), b = dmy(d.to);
+  if(a && b) return "המבצע בתוקף " + a + " \u2013 " + b;
+  if(a) return "המבצע בתוקף החל מ-" + a;
+  if(b) return "המבצע בתוקף עד " + b;
+  return "";
+}
+
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
 function bandHTML(d){
@@ -321,12 +352,15 @@ function signHTML(d, size){
   var warnTxt = d.foot === "warn" ? WARN : "";
   var noteTxt = "";
   var fs = size.card
-    ? { note: ".13em", stock: ".11em", warn: ".10em" }
-    : { note: ".17em", stock: ".14em", warn: ".13em" };
+    ? { note: ".13em", stock: ".11em", warn: ".10em", legal: ".09em" }
+    : { note: ".17em", stock: ".14em", warn: ".13em", legal: ".11em" };
+  var dates = datesLine(d);
   var foot = '<div class="sg-foot">'+ MARK +
     '<div class="sg-foottext">'+
     (d.note ? '<div class="sg-note" style="font-size:'+fs.note+'">'+esc(d.note)+'</div>' : "") +
+    (dates ? '<div class="sg-dates" style="font-size:'+fs.stock+'">'+esc(dates)+'</div>' : "") +
     (d.stock ? '<div class="sg-stock" style="font-size:'+fs.stock+'">'+esc(d.stock)+'</div>' : "") +
+    (d.legal ? '<div class="sg-legal" style="font-size:'+fs.legal+'">'+esc(d.legal)+'</div>' : "") +
     (warnTxt ? '<div class="sg-warn" style="font-size:'+fs.warn+'">'+esc(warnTxt)+'</div>' : "") +
     '</div></div>';
   var avail = size.w - 2*(0.48*size.fs);
@@ -533,7 +567,7 @@ function doDownload(){
   });
 }
 
-["f-title","f-sub","f-mode","f-main","f-old","f-q1","f-p1","f-q2","f-p2","f-c1","f-c2","f-align","f-stock","f-note","f-foot"].forEach(function(id){
+["f-title","f-sub","f-mode","f-main","f-old","f-q1","f-p1","f-q2","f-p2","f-c1","f-c2","f-align","f-from","f-to","f-legal","f-stock","f-note","f-foot"].forEach(function(id){
   el(id).addEventListener("input", render);
   el(id).addEventListener("change", render);
 });
