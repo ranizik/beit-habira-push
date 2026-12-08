@@ -125,7 +125,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 10</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 11</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="panel">
@@ -135,6 +135,13 @@ button.ghost:hover{background:var(--paper)}
       </label>
       <label>שורת פירוט
         <input id="f-sub" value="כל היינות במדף זה">
+      </label>
+      <label>יישור הטקסט
+        <select id="f-align">
+          <option value="start">ימין</option>
+          <option value="center">מרכז</option>
+          <option value="end">שמאל</option>
+        </select>
       </label>
     </div>
 
@@ -230,7 +237,7 @@ var SIZES = [
 ];
 var WARN = "אזהרה: צריכה מופרזת של אלכוהול מסוכנת ומזיקה לבריאות";
 var DEFAULTS = {title:"חיסול", sub:"כל היינות במדף זה", mode:"pct", main:"20", old:"119.60",
-                q1:"1", p1:"49.90", q2:"2", p2:"80", c1:"", c2:"", stock:"בזמן שהמלאי נמשך",
+                q1:"1", p1:"49.90", q2:"2", p2:"80", c1:"", c2:"", align:"start", stock:"בזמן שהמלאי נמשך",
                 note:"על המחיר המצוין על גבי הבקבוק", foot:"warn"};
 var KEY = "bhb-signs-v1";
 var el = function(id){ return document.getElementById(id); };
@@ -241,6 +248,7 @@ function read(){
           q1:el("f-q1").value, p1:el("f-p1").value,
           q2:el("f-q2").value, p2:el("f-p2").value,
           c1:el("f-c1").value, c2:el("f-c2").value,
+          align:el("f-align").value,
           stock:el("f-stock").value,
           note:el("f-note").value, foot:el("f-foot").value};
 }
@@ -250,6 +258,7 @@ function write(d){
   el("f-q1").value=d.q1; el("f-p1").value=d.p1;
   el("f-q2").value=d.q2; el("f-p2").value=d.p2;
   el("f-c1").value=d.c1; el("f-c2").value=d.c2;
+  el("f-align").value=d.align;
   el("f-stock").value=d.stock;
   el("f-note").value=d.note; el("f-foot").value=d.foot;
 }
@@ -307,7 +316,7 @@ function signHTML(d, size){
   return '<div class="sign'+(size.card?" card":"")+'" style="width:'+size.w+'px;height:'+size.h+
     'px;font-size:'+size.fs+'px">'+
     (d.mode === "notag" ? '<div class="sg-grow"></div>' : "")+
-    '<div class="sg-head">'+
+    '<div class="sg-head" style="text-align:'+(d.align || "start")+'">'+
     '<div class="sg-title" style="font-size:'+tFs+'px">'+esc(d.title)+'</div>'+
     (d.sub ? '<div class="sg-sub" style="font-size:'+sFs+'px">'+esc(d.sub)+'</div>' : "")+
     '</div>'+
@@ -477,7 +486,7 @@ function doDownload(){
   });
 }
 
-["f-title","f-sub","f-mode","f-main","f-old","f-q1","f-p1","f-q2","f-p2","f-c1","f-c2","f-stock","f-note","f-foot"].forEach(function(id){
+["f-title","f-sub","f-mode","f-main","f-old","f-q1","f-p1","f-q2","f-p2","f-c1","f-c2","f-align","f-stock","f-note","f-foot"].forEach(function(id){
   el(id).addEventListener("input", render);
   el(id).addEventListener("change", render);
 });
