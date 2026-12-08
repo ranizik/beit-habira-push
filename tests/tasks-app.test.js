@@ -475,7 +475,7 @@ test('ניהול בנייד: מגירה במקום פס תחתון, וסדר א�
   assert.match(m, /#dash-alerts\{order:1\}/, 'התראות למעלה');
   assert.match(m, /#dash-kpi\{order:2;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, 'ארבעה כרטיסים בשני טורים');
   assert.match(m, /#dash-quick\{order:3;display:block\}/, 'פעולות מהירות אחריהם');
-  assert.match(ADMIN, /#dash-quick\{display:none\}/, 'ובדסקטופ הן מוסתרות');
+  assert.match(ADMIN, /#dash-quick,#dash-more\{display:none\}/, 'ובדסקטופ הן מוסתרות');
   assert.match(m, /#dash-recent tbody tr:nth-child\(n\+4\)\{display:none\}/, 'רשימות התקציר מקוצרות');
 });
 
@@ -490,4 +490,24 @@ test('ניהול בנייד: יעדי מגע גדולים וכרטיסי משת�
   assert.match(ADMIN, /onclick="openUser\(/, 'ולכל כרטיס יש פתיחת פרטים מלאים');
   // שורת התשובה בפנייה גלשה מהמסך
   assert.match(ADMIN, /display:flex;flex-wrap:wrap;gap:7px;margin-top:8px/, 'שורת התשובה בתמיכה נשברת במקום לגלוש');
+});
+
+// מסך הבית כמסך תפעולי: מי צריך טיפול עכשיו, וכמה נכנסו היום - לא דוח אנליטי.
+test('ניהול: טיפול מהיר בפניות, פעילים היום, ודשבורד קליל', () => {
+  const m = ADMIN.slice(ADMIN.indexOf('@media (max-width:760px)'));
+  // הפניות עצמן, בשמן, ישר ממסך הבית
+  assert.match(ADMIN, /function todoRows\(\)/, 'יש איסוף של הפניות והתקלות עצמן');
+  assert.match(ADMIN, /function goTicket\(uid,id\)/, 'ולחיצה מובילה לפנייה הספציפית');
+  assert.match(ADMIN, /function focusTicket\(\)/, 'עם נחיתה עליה במסך התמיכה');
+  assert.match(ADMIN, /drawSup\(\);\s*\n\s*focusTicket\(\)/, 'שרצה אחרי שהמסך צויר');
+  assert.match(ADMIN, /id="tk-'\+esc\(x\.uid\)\+'-'\+esc\(x\.id\)\+'"/, 'לכל פנייה יש עוגן בדף');
+  assert.match(ADMIN, /const PI=TD\.length\?P\.items\.filter/, 'ומה שמופיע בשמו לא חוזר גם כמספר מצטבר');
+  // פעילים היום ואתמול
+  assert.match(ADMIN, /kpi\('פעילים היום'/, 'הכרטיס מראה את היום, לא רק את השבוע');
+  assert.match(ADMIN, /אתמול '\+nf\(ydayAct\)\+' · השבוע/, 'ולידו אתמול והשבוע');
+  assert.match(ADMIN, /const todayAct=actOn\(dayKey\(Date\.now\(\)\)\)/, 'המספר מחושב מהיום בפועל');
+  // דשבורד קליל: הגרפים מאחורי כפתור, בנייד בלבד
+  assert.match(m, /#dash-charts,#dash-mini\{display:none\}/, 'הגרפים לא פותחים את מסך הבית בנייד');
+  assert.match(m, /body\.more #dash-charts,body\.more #dash-mini\{display:grid\}/, 'אבל נפתחים בלחיצה - שום דבר לא אבד');
+  assert.match(ADMIN, /#dash-quick,#dash-more\{display:none\}/, 'ובדסקטופ אין בכלל כפתור כזה');
 });

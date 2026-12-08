@@ -97,6 +97,14 @@ p.pgs{font-size:13.5px;color:var(--mut);margin:0 0 16px}
 .arow{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid #FEE2E2;font-size:13.5px}
 .arow:first-of-type{border-top:0}
 .arow .n{flex:1}
+/* שורת פנייה/תקלה בשמה: לחיצה אחת נוחתת עליה במסך התמיכה */
+.trow{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;margin-bottom:7px;
+      border:1px solid #FECACA;background:#fff;border-radius:13px;cursor:pointer;font-family:inherit;text-align:start}
+.trow .ic{font-size:17px;flex:none}
+.trow .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.trow .tx b{font-size:13.5px}
+.trow .tx .muted{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .when{font-size:11.5px;white-space:nowrap;flex:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:11px;padding:10px 14px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit}
 .btn.p{background:var(--brand);color:#fff}
 .btn.d{background:var(--bad);color:#fff}
@@ -119,7 +127,7 @@ table.tb tr:last-child td{border-bottom:0}
 @media (max-width:560px){ .g4,.g3,.g2{grid-template-columns:1fr} }
 .burger{display:none}
 #scrim{display:none}
-#dash-quick{display:none}   /* פעולות מהירות - בנייד בלבד; בדסקטופ הסרגל תמיד גלוי */
+#dash-quick,#dash-more{display:none}   /* בנייד בלבד: בדסקטופ הסרגל והגרפים ממילא גלויים */
 .sideft .dback{display:none}
 /* ── נייד: הסרגל הופך למגירה שנפתחת, במקום פס תחתון עמוס ── */
 @media (max-width:760px){
@@ -165,6 +173,7 @@ table.tb tr:last-child td{border-bottom:0}
   #dash-kpi .kpi .chg{font-size:11.5px}
   /* שורות ההתראות נעשות יעדי מגע אמיתיים */
   #dash-alerts .arow{padding:0;min-height:48px;gap:10px}
+  #dash-alerts .trow .when{display:none}   /* ברוחב טלפון השעה נדחקת, והשם חשוב ממנה */
   #dash-alerts .arow .btn{padding:9px 13px;font-size:13px}
   .qa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .qa{min-height:52px;border:1px solid var(--line);background:#fff;border-radius:14px;display:flex;
@@ -183,6 +192,11 @@ table.tb tr:last-child td{border-bottom:0}
   table.ut td:nth-child(6) .btn{min-height:48px}
   /* שורות סינון וכפתורים נשברות לשורה הבאה במקום לדחוף את העמוד הצידה */
   #pgbody .card>div[style*="display:flex"]{flex-wrap:wrap}
+  /* ── מסך הבית תפעולי: הגרפים לא קופצים ראשונים, הם מאחורי כפתור ── */
+  #dash-more{order:6;width:100%;justify-content:center;display:flex}
+  #dash-more.on{background:#EEF2FF;border-color:#C7D2FE}
+  #dash-charts,#dash-mini{display:none}
+  body.more #dash-charts,body.more #dash-mini{display:grid}
   /* פחות גלילה: ברשימות התקציר בבית מציגים שלוש שורות במקום שש */
   #dash-recent tbody tr:nth-child(n+4){display:none}
   #dash-feed .feed:nth-of-type(n+5){display:none}
@@ -444,6 +458,29 @@ function pending(){
   if(r.noTask) items.push({ic:'🪫',t:r.noTask+' נרשמו בלי משימה אחת',go:'act',c:'#B45309'});
   return {items,count:un+dg+ap};
 }
+// ── טיפול מהיר: הפניות והתקלות עצמן, בשמות, ישר ממסך הבית ──
+// "2 פניות פתוחות" מחייב עוד שתי לחיצות כדי להבין במי מדובר. כאן כל שורה
+// היא הפנייה עצמה, והלחיצה נוחתת עליה במסך התמיכה.
+function todoRows(){
+  const t=D.tk||{}, out=[];
+  (t.tickets||[]).filter(x=>x.unreadAdmin).forEach(x=>out.push({
+    ic:'🛟', who:x.name||x.email||'משתמש', c:'#B91C1C',
+    txt:((x.msgs||[]).slice(-1)[0]||{}).text||'פנייה חדשה', at:x.at, uid:x.uid, id:x.id }));
+  (t.diag||[]).forEach(x=>out.push({
+    ic:'⚠️', who:x.name||x.email||'משתמש', c:'#B45309',
+    txt:(x.items||[])[0]||'תקלה שזוהתה', at:x.at, uid:x.uid, id:null }));
+  return out.sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,4);
+}
+// קפיצה לפנייה עצמה אחרי מעבר המסך, עם הדגשה קצרה שלא נאבד אותה ברשימה
+let tkFocus=null;
+function goTicket(uid,id){ tkFocus=id?('tk-'+uid+'-'+id):null; go('sup'); }
+function focusTicket(){
+  if(!tkFocus) return; const el=document.getElementById(tkFocus); tkFocus=null;
+  if(!el) return;
+  try{ el.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){ el.scrollIntoView(); }
+  el.style.transition='box-shadow .25s'; el.style.boxShadow='0 0 0 3px #FCA5A5';
+  setTimeout(()=>{ el.style.boxShadow=''; },2200);
+}
 function bell(){ const n=pending().count; const b=$('bell');
   b.innerHTML='🔔'+(n?'<span class="dot">'+(n>9?'9+':n)+'</span>':'');
   const d=document.querySelector('[data-dot="sup"]'); if(d){ const t=D.tk||{}; const k=(t.tickets||[]).filter(x=>x.unreadAdmin).length+(t.diag||[]).length;
@@ -474,7 +511,9 @@ RENDER.dash=async function(){
     {t:'תקופת ניסיון',n:A.filter(u=>u.plan==='trial').length,c:'#F59E0B'},
     {t:'חינם לתמיד',n:A.filter(u=>u.plan==='free').length,c:'#A78BFA'},
   ];
-  const P=pending();
+  const P=pending(), TD=todoRows();
+  // מה שכבר מופיע בשמו למעלה לא חוזר שוב כמספר מצטבר
+  const PI=TD.length?P.items.filter(i=>i.ic!=='🛟'&&i.ic!=='⚠️'):P.items;
   const recent=A.slice().sort((a,b)=>(b.joined||0)-(a.joined||0)).slice(0,6);
   // הנתונים לא תמיד מגיעים ממוינים - ממיינים לפי תאריך ולוקחים את החדשים
   const feedDays=(s.activity||[]).slice().sort((a,b)=>String(b.day||'').localeCompare(String(a.day||''))).slice(0,3);
@@ -487,16 +526,24 @@ RENDER.dash=async function(){
 
   // הפעולות שבעל העסק באמת עושה מהטלפון. מוצג בנייד בלבד (ראה #dash-quick ב-CSS).
   const qa=(k,ic,t)=>'<button type="button" class="qa" onclick="go(\''+k+'\')">'+ic+'<span>'+t+'</span></button>';
+  // כמה נכנסו היום וכמה אתמול. "פעילים השבוע" לבדו לא אומר אם משהו קרה הבוקר.
+  const dayKey=t=>new Date(t).toLocaleDateString('en-CA');
+  const actOn=k=>{ const d=(days||[]).find(x=>x.day===k); return d?(d.active||0):0; };
+  const todayAct=actOn(dayKey(Date.now())), ydayAct=actOn(dayKey(Date.now()-864e5));
   $('pgbody').innerHTML=
     '<div class="grid g4" id="dash-kpi" style="margin-bottom:13px">'
     + kpi('משתמשים רשומים',nf(U.total),'👥','#EFF6FF',chg(U.new7,U.new30-U.new7?Math.round((U.new30-U.new7)/3):null),growth.map(g=>g.total),'#2563EB')
-    + kpi('פעילים השבוע',nf(U.active7),'⚡','#FFF7ED',chg(sum(days,'active',7),prev(days,'active',7)),days.map(d=>d.active||0),'#F59E0B')
+    + kpi('פעילים היום',nf(todayAct),'⚡','#FFF7ED',
+        '<span class="chg flat">אתמול '+nf(ydayAct)+' · השבוע '+nf(U.active7)+'</span>',days.map(d=>d.active||0),'#F59E0B')
     + kpi('משימות שנוצרו',nf(G.tasksTotal),'✅','#ECFDF5','<span class="chg flat">'+nf(G.tasksOpen)+' פתוחות כרגע</span>',days.map(d=>d.tasks||0),'#10B981')
     + kpi('הכנסות שהתקבלו',ils(got),'💳','#F5F3FF','<span class="chg flat">צפי לפי מסלולים: '+ils(mrr)+' לחודש</span>')
     +'</div>'
 
     +'<div class="grid g3" id="dash-quick"><div class="card"><h3>⚡ פעולות מהירות</h3>'
       +'<div class="qa-grid">'+qa('users','👥','משתמשים')+qa('sup','🛟','פניות')+qa('act','📊','פעילות')+qa('cfg','⚙️','הגדרות')+'</div></div></div>'
+
+    +'<button type="button" id="dash-more" class="qa" onclick="document.body.classList.toggle(\'more\');this.classList.toggle(\'on\')">'
+      +'📈<span>גרפים ונתוני עומק</span></button>'
 
     +'<div class="grid g3" id="dash-charts" style="margin-bottom:13px">'
     +'<div class="card" style="grid-column:span 2"><h3>📈 צמיחת משתמשים</h3><div class="sub">'+days.length+' ימים אחרונים · '+nf(U.new7)+' נרשמו השבוע</div>'
@@ -506,10 +553,14 @@ RENDER.dash=async function(){
     +'</div>'
 
     +'<div class="grid g3" id="dash-row3">'
-    +'<div id="dash-alerts" class="card'+(P.items.length?' alert':'')+'"><h3>'+(P.items.length?'⚠️ דורשים טיפול ('+P.items.length+')':'✓ הכול רגוע')+'</h3>'
-      +(P.items.length?P.items.map(i=>'<div class="arow"><span>'+i.ic+'</span><span class="n">'+i.t+'</span>'
-          +'<button class="btn g" style="padding:5px 10px;font-size:12px" onclick="go(\''+i.go+'\')">פתח</button></div>').join('')
-          +'<button class="btn d w" style="margin-top:10px" onclick="go(\'sup\')">צפה בכל ההתראות ←</button>'
+    +'<div id="dash-alerts" class="card'+(TD.length||PI.length?' alert':'')+'"><h3>'+(TD.length||PI.length?'⚠️ דורשים טיפול ('+(TD.length+PI.length)+')':'✓ הכול רגוע')+'</h3>'
+      +(TD.length?TD.map(i=>'<button type="button" class="trow" onclick="goTicket(\''+esc(i.uid)+'\','+(i.id?'\''+esc(i.id)+'\'':'null')+')">'
+          +'<span class="ic">'+i.ic+'</span>'
+          +'<span class="tx"><b>'+esc(i.who)+'</b><span class="muted">'+esc(String(i.txt).slice(0,70))+'</span></span>'
+          +'<span class="muted when">'+ago(i.at)+'</span></button>').join(''):'')
+      +(PI.length?PI.map(i=>'<div class="arow"><span>'+i.ic+'</span><span class="n">'+i.t+'</span>'
+          +'<button class="btn g" style="padding:5px 10px;font-size:12px" onclick="go(\''+i.go+'\')">פתח</button></div>').join(''):'')
+      +(TD.length||PI.length?'<button class="btn d w" style="margin-top:10px" onclick="go(\'sup\')">צפה בכל ההתראות ←</button>'
         :'<div class="empty">אין פניות פתוחות, אין תקלות ואין בקשות ממתינות.</div>')+'</div>'
     +'<div class="card" id="dash-feed"><h3>🕒 פעילות אחרונה</h3><div class="sub">מי נכנס לאחרונה</div>'
       +(feed.length?feed.map(f=>'<div class="feed"><span>'+f.ic+'</span><span>'+f.n+'</span><span class="t">'+f.t+'</span></div>').join(''):'<div class="empty">אין כניסות</div>')+'</div>'
@@ -912,13 +963,14 @@ RENDER.sup=async function(){
   $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
   await load(true);
   drawSup();
+  focusTicket();   // הגענו משורת פנייה במסך הבית - נוחתים עליה
 };
 function drawSup(){
   const t=D.tk||{}, tickets=(t.tickets||[]), diag=(t.diag||[]);
   const open=tickets.filter(x=>x.status!=='closed'), closed=tickets.filter(x=>x.status==='closed');
   const who=x=>esc(x.name||x.email||x.uid||'משתמש');
   const meta=x=>[x.platform&&({iphone:'אייפון',android:'אנדרואיד',desktop:'מחשב'})[x.platform]||x.platform,x.version,x.standalone?'ממסך הבית':''].filter(Boolean).map(esc).join(' · ');
-  const card=x=>'<div class="card" style="box-shadow:none;border-color:'+(x.unreadAdmin?'#FCA5A5':'var(--line)')+';margin-bottom:10px">'
+  const card=x=>'<div class="card tkc" id="tk-'+esc(x.uid)+'-'+esc(x.id)+'" style="box-shadow:none;border-color:'+(x.unreadAdmin?'#FCA5A5':'var(--line)')+';margin-bottom:10px">'
     +'<div style="display:flex;align-items:center;gap:8px"><b>'+who(x)+'</b>'
     +(x.unreadAdmin?'<span class="tag t-bad">מחכה לתשובה</span>':x.status==='closed'?'<span class="tag t-nu">סגורה</span>':'<span class="tag t-wa">פתוחה</span>')
     +'<span class="muted" style="margin-inline-start:auto">'+dtstr(x.at)+'</span></div>'
