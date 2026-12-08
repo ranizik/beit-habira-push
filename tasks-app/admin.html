@@ -117,18 +117,78 @@ table.tb tr:last-child td{border-bottom:0}
 .empty{color:var(--mut);font-size:13px;padding:14px 0;text-align:center}
 @media (max-width:1100px){ .g4{grid-template-columns:repeat(2,minmax(0,1fr))} .g3{grid-template-columns:1fr} }
 @media (max-width:560px){ .g4,.g3,.g2{grid-template-columns:1fr} }
-/* ── נייד: הסרגל הופך לפס תחתון ── */
+.burger{display:none}
+#scrim{display:none}
+#dash-quick{display:none}   /* פעולות מהירות - בנייד בלבד; בדסקטופ הסרגל תמיד גלוי */
+.sideft .dback{display:none}
+/* ── נייד: הסרגל הופך למגירה שנפתחת, במקום פס תחתון עמוס ── */
 @media (max-width:760px){
   .wrap{flex-direction:column}
-  .side{position:fixed;inset:auto 0 0 0;width:auto;height:auto;flex-direction:row;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:20;overflow-x:auto}
-  .brand,.sideft{display:none}
-  .nav{flex-direction:row;gap:2px}
-  .nav button{flex-direction:column;gap:2px;font-size:10.5px;padding:7px 4px;min-width:62px;text-align:center;justify-content:center}
-  .nav .ic{font-size:18px}
-  .nav .lg{display:none}
-  .nav .sm{display:inline}
-  .nav .dot{position:absolute;top:2px;inset-inline-end:8px;margin:0}
-  .body{padding:14px 14px 86px}
+  .burger{display:block;font-size:19px;flex:none}
+  .side{position:fixed;top:0;bottom:0;right:0;left:auto;width:min(84vw,300px);height:auto;
+        flex-direction:column;padding:14px 12px calc(14px + env(safe-area-inset-bottom,0px));
+        z-index:40;overflow-y:auto;transform:translateX(102%);transition:transform .22s ease;
+        box-shadow:-18px 0 40px rgba(0,0,0,.28)}
+  body.drawer .side{transform:none}
+  #scrim{display:block;position:fixed;inset:0;background:rgba(17,24,39,.52);z-index:35;border:0;padding:0}
+  #scrim[hidden]{display:none}
+  .nav{flex-direction:column;gap:3px}
+  .nav button{min-height:50px;font-size:15px;padding:0 12px}
+  .nav .ic{font-size:19px;width:24px}
+  .nav .lg{display:inline}
+  .nav .sm{display:none}
+  /* המונה היה ממוקם לפי הפס התחתון הישן ונותר תלוי באוויר במגירה */
+  .nav .dot{position:static;margin-inline-start:auto;top:auto;inset-inline-end:auto}
+  .sideft .dback{display:inline-block;color:#9FB0C9;text-decoration:none;font-size:14px;font-weight:600;
+                 min-height:44px;line-height:44px}
+  .body{padding:14px 14px 22px}
+
+  /* ── מסך הבית: סדר אחר בנייד ──
+     display:contents על העוטף משחרר את שלושת הכרטיסים להיות אחים ישירים,
+     וכך אפשר למקם כל אחד בנפרד. בדסקטופ הם נשארים בדיוק כמו שהיו. */
+  #pgbody{display:flex;flex-direction:column;gap:12px}
+  #pgbody>.grid{margin:0!important}
+  #dash-row3{display:contents}
+  #dash-alerts{order:1}
+  #dash-kpi{order:2;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #dash-quick{order:3;display:block}
+  #dash-feed{order:4}
+  #dash-recent{order:5}
+  #dash-charts{order:6}
+  #dash-mini{order:7;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  /* כרטיסי נתונים קומפקטיים: בלי גרף זעיר שלא נקרא ממילא */
+  #dash-kpi .card{padding:11px 12px}
+  #dash-kpi .kpi svg{display:none}
+  #dash-kpi .kpi .ico{inset-block-start:10px;inset-inline-end:10px;width:30px;height:30px;font-size:15px;border-radius:9px}
+  #dash-kpi .kpi .lbl{font-size:11.5px;padding-inline-end:34px}
+  #dash-kpi .kpi .val{font-size:26px}
+  #dash-kpi .kpi .chg{font-size:11.5px}
+  /* שורות ההתראות נעשות יעדי מגע אמיתיים */
+  #dash-alerts .arow{padding:0;min-height:48px;gap:10px}
+  #dash-alerts .arow .btn{padding:9px 13px;font-size:13px}
+  .qa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .qa{min-height:52px;border:1px solid var(--line);background:#fff;border-radius:14px;display:flex;
+      align-items:center;gap:9px;padding:0 12px;font-size:13.5px;font-weight:600;font-family:inherit;
+      color:var(--ink);cursor:pointer;text-align:start}
+
+  /* ── יעדי מגע ── כפתורים ושדות קטנים מ-44 פיקסל קשים ללחיצה באצבע.
+     חל רק בנייד; בדסקטופ, עם עכבר, הגדלים הקיימים נוחים ולא משתנים. */
+  .tbtn{width:44px;height:44px;font-size:18px}
+  .tbtn.back{height:44px}
+  #pgbody input[type="checkbox"]{width:22px!important;height:22px!important}
+  #pgbody label{min-height:44px;display:flex;align-items:center;gap:9px}
+  .body .btn{min-height:44px}
+  .body .btn[style*="font-size:12"]{min-height:40px}
+  #pgbody input:not([type="checkbox"]),#pgbody select{min-height:44px;font-size:15px}
+  table.ut td:nth-child(6) .btn{min-height:48px}
+  /* שורות סינון וכפתורים נשברות לשורה הבאה במקום לדחוף את העמוד הצידה */
+  #pgbody .card>div[style*="display:flex"]{flex-wrap:wrap}
+  /* פחות גלילה: ברשימות התקציר בבית מציגים שלוש שורות במקום שש */
+  #dash-recent tbody tr:nth-child(n+4){display:none}
+  #dash-feed .feed:nth-of-type(n+5){display:none}
+  /* בנייד השם והתפקיד נדחקים; האווטאר לבדו מספיק */
+  .top .who>div:last-child{min-width:0}
+  .top .nm{font-size:13.5px}
   .top{padding:9px 14px}
   .tbtn.back span{display:none}            /* בנייד רק החץ, שלא יידחק את הכותרת */
   .tbtn.back{padding:0 11px}
@@ -184,13 +244,15 @@ table.tb tr:last-child td{border-bottom:0}
 </div></div>
 
 <div id="app"><div class="wrap">
+  <div id="scrim" hidden></div>
   <aside class="side">
     <div class="brand"><img src="icon-v3-192.png" alt=""><div><b>תכל׳ס</b><span>פאנל ניהול</span></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="sideft">מחובר כבעל העסק<br><span id="ft-mail"></span></div>
+    <div class="sideft"><a href="/" class="dback">↩︎ חזרה לתכל׳ס</a><br>מחובר כבעל העסק<br><span id="ft-mail"></span></div>
   </aside>
   <main class="main">
     <header class="top">
+      <button class="tbtn burger" id="burger" aria-label="פתח תפריט" aria-expanded="false">☰</button>
       <div class="who"><div class="av" id="av">ר</div>
         <div><div class="nm" id="nm">—</div><div class="rl"><span class="live"></span> מנהל ראשי</div></div></div>
       <div class="sp"></div>
@@ -337,8 +399,26 @@ function drawNav(){
 function go(k){
   page=PAGES.some(p=>p.k===k)?k:'dash';
   try{ if(location.hash.slice(1)!==page) history.replaceState(null,'','#'+page); }catch(e){}
+  closeDrawer();
   drawNav(); draw();
 }
+// ── מגירת הניווט בנייד ──
+// שבעה מסכים ברצועה תחתונה אחת היו צפופים מדי ללחיצה. בנייד הם עוברים למגירה
+// שנפתחת מימין, עם שורות בגובה 50 פיקסל. בדסקטופ שום דבר מזה לא פעיל.
+function openDrawer(){
+  document.body.classList.add('drawer');
+  const s=$('scrim'); if(s) s.hidden=false;
+  const b=$('burger'); if(b) b.setAttribute('aria-expanded','true');
+  document.addEventListener('keydown',drawerKey);
+}
+function closeDrawer(){
+  if(!document.body.classList.contains('drawer')) return;
+  document.body.classList.remove('drawer');
+  const s=$('scrim'); if(s) s.hidden=true;
+  const b=$('burger'); if(b){ b.setAttribute('aria-expanded','false'); try{ b.focus(); }catch(e){} }
+  document.removeEventListener('keydown',drawerKey);
+}
+function drawerKey(e){ if(e.key==='Escape') closeDrawer(); }
 function draw(){
   const p=PAGES.find(x=>x.k===page)||PAGES[0];
   $('page').innerHTML='<h2 class="pg">'+p.t+'</h2><p class="pgs" id="pgs"></p><div id="pgbody"></div>';
@@ -405,36 +485,41 @@ RENDER.dash=async function(){
   feedDays.forEach(d=>(d.people||[]).slice().sort((x,y)=>(Number(y.at)||0)-(Number(x.at)||0)).forEach(p=>{ if(feed.length<7)
     feed.push({n:esc(p.name||'משתמש'),t:(d.day===today?'היום ':d.day===yday?'אתמול ':dstr(Date.parse(d.day))+' ')+esc(hhmm(p.at)),ic:'👤'}); }));
 
+  // הפעולות שבעל העסק באמת עושה מהטלפון. מוצג בנייד בלבד (ראה #dash-quick ב-CSS).
+  const qa=(k,ic,t)=>'<button type="button" class="qa" onclick="go(\''+k+'\')">'+ic+'<span>'+t+'</span></button>';
   $('pgbody').innerHTML=
-    '<div class="grid g4" style="margin-bottom:13px">'
+    '<div class="grid g4" id="dash-kpi" style="margin-bottom:13px">'
     + kpi('משתמשים רשומים',nf(U.total),'👥','#EFF6FF',chg(U.new7,U.new30-U.new7?Math.round((U.new30-U.new7)/3):null),growth.map(g=>g.total),'#2563EB')
     + kpi('פעילים השבוע',nf(U.active7),'⚡','#FFF7ED',chg(sum(days,'active',7),prev(days,'active',7)),days.map(d=>d.active||0),'#F59E0B')
     + kpi('משימות שנוצרו',nf(G.tasksTotal),'✅','#ECFDF5','<span class="chg flat">'+nf(G.tasksOpen)+' פתוחות כרגע</span>',days.map(d=>d.tasks||0),'#10B981')
     + kpi('הכנסות שהתקבלו',ils(got),'💳','#F5F3FF','<span class="chg flat">צפי לפי מסלולים: '+ils(mrr)+' לחודש</span>')
     +'</div>'
 
-    +'<div class="grid g3" style="margin-bottom:13px">'
+    +'<div class="grid g3" id="dash-quick"><div class="card"><h3>⚡ פעולות מהירות</h3>'
+      +'<div class="qa-grid">'+qa('users','👥','משתמשים')+qa('sup','🛟','פניות')+qa('act','📊','פעילות')+qa('cfg','⚙️','הגדרות')+'</div></div></div>'
+
+    +'<div class="grid g3" id="dash-charts" style="margin-bottom:13px">'
     +'<div class="card" style="grid-column:span 2"><h3>📈 צמיחת משתמשים</h3><div class="sub">'+days.length+' ימים אחרונים · '+nf(U.new7)+' נרשמו השבוע</div>'
       +(days.length>1?lineChart(growth,'total','#2563EB','צמיחת משתמשים'):'<div class="empty">אין עדיין מספיק ימים</div>')+'</div>'
     +'<div class="card"><h3>🧩 התפלגות מסלולים</h3><div class="sub">מתוך '+nf(A.length)+' משתמשים</div>'
       +donut(plans,A.length,'משתמשים')+'</div>'
     +'</div>'
 
-    +'<div class="grid g3">'
-    +'<div class="card'+(P.items.length?' alert':'')+'"><h3>'+(P.items.length?'⚠️ דורשים טיפול ('+P.items.length+')':'✓ הכול רגוע')+'</h3>'
+    +'<div class="grid g3" id="dash-row3">'
+    +'<div id="dash-alerts" class="card'+(P.items.length?' alert':'')+'"><h3>'+(P.items.length?'⚠️ דורשים טיפול ('+P.items.length+')':'✓ הכול רגוע')+'</h3>'
       +(P.items.length?P.items.map(i=>'<div class="arow"><span>'+i.ic+'</span><span class="n">'+i.t+'</span>'
           +'<button class="btn g" style="padding:5px 10px;font-size:12px" onclick="go(\''+i.go+'\')">פתח</button></div>').join('')
           +'<button class="btn d w" style="margin-top:10px" onclick="go(\'sup\')">צפה בכל ההתראות ←</button>'
         :'<div class="empty">אין פניות פתוחות, אין תקלות ואין בקשות ממתינות.</div>')+'</div>'
-    +'<div class="card"><h3>🕒 פעילות אחרונה</h3><div class="sub">מי נכנס לאחרונה</div>'
+    +'<div class="card" id="dash-feed"><h3>🕒 פעילות אחרונה</h3><div class="sub">מי נכנס לאחרונה</div>'
       +(feed.length?feed.map(f=>'<div class="feed"><span>'+f.ic+'</span><span>'+f.n+'</span><span class="t">'+f.t+'</span></div>').join(''):'<div class="empty">אין כניסות</div>')+'</div>'
-    +'<div class="card"><h3>🆕 נרשמו לאחרונה</h3><div class="sub">'+nf(U.new7)+' בשבוע האחרון</div>'
+    +'<div class="card" id="dash-recent"><h3>🆕 נרשמו לאחרונה</h3><div class="sub">'+nf(U.new7)+' בשבוע האחרון</div>'
       +(recent.length?'<table class="tb"><tbody>'+recent.map(u=>'<tr><td><b>'+esc(u.name||'—')+'</b><div class="muted">'+esc(u.email||'')+'</div></td>'
         +'<td style="text-align:end">'+planTag(u)+'<div class="muted" style="margin-top:3px">'+dstr(u.joined)+'</div></td></tr>').join('')+'</tbody></table>'
         :'<div class="empty">אין נתונים</div>')+'</div>'
     +'</div>'
 
-    +'<div class="grid g4" style="margin-top:13px">'
+    +'<div class="grid g4" id="dash-mini" style="margin-top:13px">'
     + miniStat('🔗 כניסות לקישור',nf(V.d7)+' בשבוע',nf(V.total)+' מכשירים בסך הכול')
     + miniStat('📲 התקינו למסך הבית',nf(I.installed),nf(I.openFromHome7)+' פתחו משם השבוע')
     + miniStat('🔔 התראות מופעלות',nf(G.pushUsers),nf(G.gcalUsers)+' מחוברים ליומן')
@@ -841,8 +926,8 @@ function drawSup(){
     +(x.msgs||[]).map(m=>'<div style="background:'+(m.from==='admin'?'#EFF6FF':'#F8F9FC')+';border-radius:12px;padding:9px 11px;margin-bottom:6px;font-size:13.5px">'
       +'<div class="muted" style="font-size:11.5px;margin-bottom:2px">'+(m.from==='admin'?'אתה':who(x))+' · '+dtstr(m.at)+'</div>'+esc(m.text)+'</div>').join('')
     +(x.diag&&x.diag.length?'<div class="muted" style="font-size:12px;margin-bottom:6px">בדיקה טכנית: '+x.diag.map(esc).join(' · ')+'</div>':'')
-    +(x.status==='closed'?'':'<div style="display:flex;gap:7px;margin-top:8px">'
-      +'<input id="rp-'+esc(x.uid)+'-'+esc(x.id)+'" placeholder="כתוב תשובה..." style="flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:13.5px">'
+    +(x.status==='closed'?'':'<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:8px">'
+      +'<input id="rp-'+esc(x.uid)+'-'+esc(x.id)+'" placeholder="כתוב תשובה..." style="flex:1 1 150px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:13.5px">'
       +'<button class="btn p" onclick="tkReply(\''+esc(x.uid)+'\',\''+esc(x.id)+'\')">שלח</button>'
       +'<button class="btn g" onclick="tkClose(\''+esc(x.uid)+'\',\''+esc(x.id)+'\')">סגור</button></div>')
     +'<div style="margin-top:7px"><button class="btn g" style="padding:5px 10px;font-size:12px" onclick="openUser(\''+esc(x.uid)+'\')">כרטיס המשתמש ←</button></div>'
@@ -1002,6 +1087,8 @@ APP.auth().onAuthStateChanged(async u=>{
 });
 $('out').onclick=async()=>{ try{ await APP.auth().signOut(); }catch(e){} lock('התנתקת.'); };
 $('bell').onclick=()=>go('sup');
+$('burger').onclick=()=>{ document.body.classList.contains('drawer')?closeDrawer():openDrawer(); };
+$('scrim').onclick=closeDrawer;
 window.addEventListener('hashchange',()=>{ const h=(location.hash||'').slice(1); if(h&&h!==page) go(h); });
 view('boot');
 setTimeout(()=>{ if($('boot').style.display!=='none'&&!APP.auth().currentUser) lock(); },4000);

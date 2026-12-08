@@ -455,3 +455,39 @@ test('ניהול: אחוז מהרשומים שנכנסו חזר למסך הפע�
   assert.match(f, /D\.stickiness/, 'ומדד הדביקות');
   assert.match(f, /text-anchor="end"/, 'תוויות הציר בפנים ולא נחתכות בקצה');
 });
+
+// Mobile First בפאנל. כל השינויים חיים בתוך @media (max-width:760px) בלבד,
+// כדי שתצוגת המחשב לא תיגע. הבדיקה שומרת גם על זה.
+test('ניהול בנייד: מגירה במקום פס תחתון, וסדר אחר במסך הבית', () => {
+  const m = ADMIN.slice(ADMIN.indexOf('@media (max-width:760px)'));
+  assert.match(ADMIN, /<button class="tbtn burger" id="burger"/, 'יש כפתור תפריט');
+  assert.match(ADMIN, /<div id="scrim" hidden><\/div>/, 'ורקע כהה שסוגר בלחיצה');
+  assert.match(m, /body\.drawer \.side\{transform:none\}/, 'המגירה נפתחת רק בנייד');
+  assert.match(m, /\.side\{[^}]*transform:translateX\(102%\)/, 'וסגורה כברירת מחדל מחוץ למסך');
+  assert.match(ADMIN, /\.burger\{display:none\}/, 'ובדסקטופ אין בכלל כפתור תפריט');
+  assert.match(ADMIN, /function openDrawer\(\)/, 'יש פתיחה');
+  assert.match(ADMIN, /function closeDrawer\(\)/, 'וסגירה');
+  assert.match(ADMIN, /if\(e\.key==='Escape'\) closeDrawer\(\)/, 'Escape סוגר');
+  assert.match(ADMIN, /function go\(k\)\{[\s\S]{0,220}closeDrawer\(\)/, 'ומעבר מסך סוגר את המגירה');
+
+  // סדר מסך הבית: התראות קודם, אחר כך הנתונים, אחר כך פעולות מהירות
+  assert.match(m, /#dash-row3\{display:contents\}/, 'שלושת הכרטיסים משתחררים כדי שאפשר יהיה לסדר אותם');
+  assert.match(m, /#dash-alerts\{order:1\}/, 'התראות למעלה');
+  assert.match(m, /#dash-kpi\{order:2;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, 'ארבעה כרטיסים בשני טורים');
+  assert.match(m, /#dash-quick\{order:3;display:block\}/, 'פעולות מהירות אחריהם');
+  assert.match(ADMIN, /#dash-quick\{display:none\}/, 'ובדסקטופ הן מוסתרות');
+  assert.match(m, /#dash-recent tbody tr:nth-child\(n\+4\)\{display:none\}/, 'רשימות התקציר מקוצרות');
+});
+
+test('ניהול בנייד: יעדי מגע גדולים וכרטיסי משתמש', () => {
+  const m = ADMIN.slice(ADMIN.indexOf('@media (max-width:760px)'));
+  assert.match(m, /\.tbtn\{width:44px;height:44px/, 'כפתורי השורה העליונה 44 פיקסל');
+  assert.match(m, /\.body \.btn\{min-height:44px\}/, 'וכל כפתור בגוף העמוד');
+  assert.match(m, /\.nav button\{min-height:50px/, 'שורות התפריט 50');
+  assert.match(m, /table\.ut td:nth-child\(6\) \.btn\{min-height:48px\}/, 'כפתור "כרטיס" במשתמשים 48');
+  assert.match(m, /#pgbody input\[type="checkbox"\]\{width:22px!important/, 'ותיבות סימון גדולות מספיק');
+  assert.match(m, /table\.ut thead\{display:none\}/, 'טבלת המשתמשים היא כרטיסים');
+  assert.match(ADMIN, /onclick="openUser\(/, 'ולכל כרטיס יש פתיחת פרטים מלאים');
+  // שורת התשובה בפנייה גלשה מהמסך
+  assert.match(ADMIN, /display:flex;flex-wrap:wrap;gap:7px;margin-top:8px/, 'שורת התשובה בתמיכה נשברת במקום לגלוש');
+});
