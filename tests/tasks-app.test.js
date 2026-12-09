@@ -544,3 +544,11 @@ test('אפליקציה: סימון נקראה, וציון על כפתור התפ
   assert.match(html, /window\.orgReqN\|\|window\.chatUnreadN/, 'והנקודה הקיימת על ☰ מתחשבת בו');
   assert.ok(!/id=['"]chat-dot['"]/.test(html), 'בלי נקודה שנייה נפרדת');
 });
+
+// "נשלחה ✓" לבד לא מבדיל בין הודעה שמחכה בשקט לבין כזו שצלצלה ולא נפתחה.
+test('אפליקציה: מסמנים הודעה שיצאה בלי התראה', () => {
+  const f = html.slice(html.indexOf('function chatBubbles(j)'), html.indexOf('function chatBubbles(j)') + 1800);
+  assert.match(f, /j\.matePush===false\?' · נשלחה ✓ · בלי התראה'/, 'אין מכשיר רשום - אומרים את זה ליד ההודעה');
+  assert.ok(!/j\.matePush\?/.test(f), 'ורק false מפורש מהשרת מסמן - לא שרת ישן שלא מחזיר את השדה');
+  assert.match(f, /mark\.includes\('בלי התראה'\)\?'#B45309'/, 'והסימון בולט בצבע נפרד');
+});

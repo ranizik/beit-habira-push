@@ -2407,13 +2407,14 @@ function chatBubbles(j){
     if(mine){
       if(m.id===lastMineRead) mark=' · נקראה ✓✓';
       else if(seen) mark=' ✓✓';
-      else if(m.id===lastMine) mark=' · נשלחה ✓';
+      // אין לצד השני מכשיר רשום לפוש: ההודעה מחכה בשקט עד שייכנס לאפליקציה
+      else if(m.id===lastMine) mark=j.matePush===false?' · נשלחה ✓ · בלי התראה':' · נשלחה ✓';
       else mark=' ✓';
     }
     return '<div style="display:flex;justify-content:'+(mine?'flex-start':'flex-end')+';margin-bottom:7px">'
       +'<div style="max-width:82%;background:'+(mine?'#EFECFF':'#F4F3FB')+';border-radius:14px;padding:8px 11px">'
       +'<div style="font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word">'+escA(m.text)+'</div>'
-      +'<div style="font-size:11px;color:'+(mark.includes('נקראה')||mark==='  ✓✓'.trim()?'#16A34A':'#8A88A8')+';margin-top:3px">'
+      +'<div style="font-size:11px;color:'+(mark.includes('בלי התראה')?'#B45309':(mark.includes('נקראה')||mark==='  ✓✓'.trim()?'#16A34A':'#8A88A8'))+';margin-top:3px">'
       +chatTime(m.at)+mark+'</div></div></div>';
   }).join('');
 }
@@ -3422,7 +3423,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-09c';
+const APP_VERSION='2026-12-09d';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
