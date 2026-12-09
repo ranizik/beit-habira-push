@@ -1059,7 +1059,7 @@ RENDER.cfg=async function(){
   $('pgs').textContent='גיבויים, תזכורות ופרטי יצירת קשר';
   $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
   await load();
-  const [bk,wb]=await Promise.all([api('/tasks/backup/list'),api('/tasks/winback/cfg')]);
+  const [bk,wb,ch]=await Promise.all([api('/tasks/backup/list'),api('/tasks/winback/cfg'),api('/tasks/chat/pair')]);
   const c=(D.acc||{}).config||{};
   const days=(bk&&(bk.backups||bk.days||bk.list))||[];
   const last=days[0]||null;
@@ -1069,7 +1069,18 @@ RENDER.cfg=async function(){
   const fresh=last&&(Date.now()-(last.at||0)<36*3600e3);
 
   $('pgbody').innerHTML=
-    '<div class="grid g2" style="margin-bottom:13px">'
+    '<div class="card" style="margin-bottom:13px"><h3>✉️ הודעות פרטיות</h3>'
+    +'<div class="sub">שיחה פרטית בינך לבין אדם אחד שתבחר. רק שניכם רואים אותה, ורק לשניכם יש כפתור באפליקציה.</div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">'
+    +'<select id="ch-uid" style="flex:1 1 220px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:14px;background:#fff">'
+    +'<option value="">— כבוי —</option>'
+    + ((D.acc||{}).users||[]).filter(u=>u.uid!=='staff-tasks')
+        .map(u=>'<option value="'+esc(u.uid)+'"'+((ch&&ch.pair&&ch.pair.b===u.uid)?' selected':'')+'>'+esc(u.name||u.email||u.uid)+'</option>').join('')
+    +'</select>'
+    +'<button class="btn p" id="ch-save">שמור</button><span class="muted" id="ch-msg"></span></div>'
+    +'<div class="muted" style="margin-top:7px;font-size:12.5px">מי שתבחר חייב להיות רשום בתכל׳ס. אם הוא לא ברשימה - שיירשם קודם.</div></div>'
+
+    +'<div class="grid g2" style="margin-bottom:13px">'
     +'<div class="card"><h3>💾 גיבויים</h3><div class="sub">גיבוי יומי אוטומטי של כל הנתונים</div>'
       +(last?'<div style="display:flex;align-items:center;gap:9px;margin-bottom:8px">'
         +'<span class="tag '+(fresh?'t-ok':'t-bad')+'">'+(fresh?'תקין':'ישן מדי')+'</span>'
@@ -1096,6 +1107,9 @@ RENDER.cfg=async function(){
     +'<input id="c-contact" value="'+esc(c.contact||'')+'" style="border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:inherit;font-size:14px;direction:ltr;text-align:start">'
     +'<button class="btn p" id="c-save">שמור</button><span class="muted" id="c-msg"></span></div></div>';
 
+  $('ch-save').onclick=async()=>{ $('ch-msg').textContent='שומר...';
+    const r=await api('/tasks/chat/cfg',{uid:$('ch-uid').value});
+    $('ch-msg').textContent=(r&&r.ok)?($('ch-uid').value?'נשמר ✓ — הכפתור יופיע לשניכם באפליקציה':'הצ׳אט כובה'):((r&&r.error)||'שגיאה'); };
   $('bk-now').onclick=async()=>{ $('bk-msg').textContent='מגבה...'; const r=await api('/tasks/backup/now');
     $('bk-msg').textContent=(r&&r.ok)?'הגיבוי הושלם ✓':((r&&r.error)||'נכשל'); if(r&&r.ok) RENDER.cfg(); };
   const saveWb=async()=>{ const r=await api('/tasks/winback/cfg',{on:$('wb-on').checked,days:Number($('wb-days').value),shabbat:$('wb-shabbat').checked});

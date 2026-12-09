@@ -317,6 +317,7 @@ body{font-family:'Rubik',system-ui,Arial,sans-serif;background:var(--bg);color:v
     <button class="notif-status" id="qr-btn" onclick="hdrGo(showQr)">📱 ברקוד להורדה</button>
     <button class="notif-status" id="help-btn" onclick="hdrGo(showHelp)">❓ עזרה – איך משתמשים</button>
     <button class="notif-status" id="doctor-btn" onclick="hdrGo(showDoctor)">🩺 משהו לא עובד?</button>
+    <button class="notif-status" id="chat-btn" onclick="hdrGo(showChat)" style="display:none">✉️ הודעות</button>
     <button class="notif-status" id="sup-btn" onclick="hdrGo(showSupport)">💬 דבר איתי</button>
     <button class="notif-status" id="stats-btn" onclick="location.href='/admin'" style="display:none">📊 ניהול</button>
     <button class="notif-status" id="logout-btn" onclick="hdrGo(logout)" style="display:none">⏻ התנתק</button>
@@ -2370,6 +2371,92 @@ async function statsApi(path, body){
 }
 
 // ── מנויים: משתמש נעול / שהתקופה שלו נגמרה רואה מסך נעילה (בעל העסק פותח/נועל מ-📊) ──
+// ───────── הודעות פרטיות בין שני אנשים ─────────
+// הכפתור מופיע רק למי שבעל העסק הגדיר בזוג, וההרשאה נבדקת שוב בשרת בכל קריאה.
+async function chatApi(path, body){
+  try{
+    const u=TASKS_APP.auth().currentUser; if(!u) return null;
+    const t=await u.getIdToken();
+    const r=await fetch(STAFF_API+'/tasks/chat/'+path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify(body||{})});
+    return r.json();
+  }catch(e){ return null; }
+}
+let chatMe=null;
+function chatTime(ts){
+  const d=new Date(ts), n=new Date();
+  const hm=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+  if(d.toDateString()===n.toDateString()) return hm;
+  if(d.toDateString()===new Date(n-864e5).toDateString()) return 'אתמול '+hm;
+  return d.toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit'})+' '+hm;
+}
+function chatBubbles(j){
+  if(!j||!j.msgs||!j.msgs.length) return '<div style="text-align:center;color:#8A88A8;font-size:13.5px;padding:26px 10px">עוד אין הודעות.<br>כתוב משהו ל'+escA(j&&j.mateName||'שותף')+' 🙂</div>';
+  return j.msgs.map(m=>{
+    const mine=m.from===j.me;
+    return '<div style="display:flex;justify-content:'+(mine?'flex-start':'flex-end')+';margin-bottom:7px">'
+      +'<div style="max-width:82%;background:'+(mine?'#EFECFF':'#F4F3FB')+';border-radius:14px;padding:8px 11px">'
+      +'<div style="font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word">'+escA(m.text)+'</div>'
+      +'<div style="font-size:11px;color:#8A88A8;margin-top:3px">'+chatTime(m.at)+'</div></div></div>';
+  }).join('');
+}
+function chatClose(){
+  document.getElementById('edit-modal')?.remove();
+  document.removeEventListener('keydown', chatKey);
+  window.removeEventListener('popstate', chatPop);
+  try{ if(history.state && history.state.chatModal) history.back(); }catch(e){}
+  chatBadge();
+}
+function chatPop(){ document.getElementById('edit-modal')?.remove(); document.removeEventListener('keydown', chatKey); window.removeEventListener('popstate', chatPop); chatBadge(); }
+function chatKey(e){ if(e.key==='Escape') chatClose(); }
+async function showChat(){
+  document.getElementById('edit-modal')?.remove();
+  const ov=document.createElement('div'); ov.className='modal-overlay'; ov.id='edit-modal';
+  ov.innerHTML='<div class="modal" style="width:min(94vw,460px);max-width:none;box-sizing:border-box;max-height:88vh;display:flex;flex-direction:column;padding:0">'
+    +'<div style="display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid #F1F0F8">'
+    +'<div style="flex:1;font-weight:800;font-size:16px;color:#1E1B4B" id="chat-title">✉️ הודעות</div>'
+    +'<button type="button" onclick="chatClose()" aria-label="סגור" style="width:36px;height:36px;flex:none;border-radius:50%;border:0;background:#F4F3FB;color:#1E1B4B;font-size:18px;font-family:inherit;cursor:pointer">✕</button></div>'
+    +'<div id="chat-list" style="flex:1;overflow:auto;padding:12px 14px;min-height:180px"><div style="text-align:center;color:#8A88A8;padding:24px">טוען...</div></div>'
+    +'<div style="display:flex;gap:7px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid #F1F0F8">'
+    +'<textarea id="chat-text" rows="1" placeholder="הודעה..." style="flex:1;min-width:0;box-sizing:border-box;font-family:inherit;font-size:15px;padding:10px;border:1px solid #E2E1F0;border-radius:12px;resize:none;max-height:120px"></textarea>'
+    +'<button class="btn-save" id="chat-send" style="flex:none;min-width:72px">שלח</button></div></div>';
+  document.body.appendChild(ov);
+  ov.addEventListener('click',e=>{ if(e.target===ov) chatClose(); });
+  document.addEventListener('keydown', chatKey);
+  try{ history.pushState({chatModal:1},''); window.addEventListener('popstate', chatPop); }catch(e){}
+  const ta=document.getElementById('chat-text');
+  ta.addEventListener('input',()=>{ ta.style.height='auto'; ta.style.height=Math.min(120,ta.scrollHeight)+'px'; });
+  document.getElementById('chat-send').onclick=chatSend;
+  await chatLoad();
+}
+async function chatLoad(){
+  const j=await chatApi('list');
+  const box=document.getElementById('chat-list'); if(!box) return;
+  if(!j||!j.ok){ box.innerHTML='<div style="text-align:center;color:#8A88A8;padding:24px">'+escA((j&&j.error)||'אין חיבור')+'</div>'; return; }
+  chatMe=j.me;
+  const t=document.getElementById('chat-title'); if(t) t.textContent='✉️ '+(j.mateName||'הודעות');
+  box.innerHTML=chatBubbles(j);
+  box.scrollTop=box.scrollHeight;
+}
+async function chatSend(){
+  const ta=document.getElementById('chat-text'); if(!ta) return;
+  const text=ta.value.trim(); if(!text) return;
+  const btn=document.getElementById('chat-send'); btn.disabled=true; btn.textContent='...';
+  const r=await chatApi('send',{text});
+  btn.disabled=false; btn.textContent='שלח';
+  if(!r||!r.ok){ showToast((r&&r.error)||'השליחה נכשלה'); return; }
+  ta.value=''; ta.style.height='auto';
+  await chatLoad();
+}
+// ציון על הכפתור כשיש הודעה שלא נקראה
+async function chatBadge(){
+  const b=document.getElementById('chat-btn'); if(!b) return;
+  const j=await chatApi('unread');
+  if(!j||!j.ok||!j.on){ b.style.display='none'; return; }
+  b.style.display='';
+  b.textContent=j.unread?('✉️ הודעות · '+j.unread):'✉️ הודעות';
+  b.style.color=j.unread?'#16A34A':'';
+  b.style.fontWeight=j.unread?'800':'';
+}
 async function accessApi(path, body){
   try{
     const u=TASKS_APP.auth().currentUser; if(!u) return null;
@@ -2386,6 +2473,9 @@ async function checkAccess(){
   const j=await accessApi('me', JOIN_CODE?{join:JOIN_CODE}:null);
   if(!j||!j.ok){ return; } // תקלה בשרת - לא נועלים
   accessInfo=j;
+  // כפתור ההודעות מופיע רק למי שהשרת אמר שהוא בזוג
+  const cb=document.getElementById('chat-btn');
+  if(cb){ if(j.chat){ cb.style.display=''; chatBadge(); } else cb.style.display='none'; }
   if(j.allowed) hideLocked(); else showLocked(j);
   render();
 }
@@ -3306,7 +3396,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-06g';
+const APP_VERSION='2026-12-09a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());

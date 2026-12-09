@@ -511,3 +511,18 @@ test('ניהול: טיפול מהיר בפניות, פעילים היום, וד�
   assert.match(m, /body\.more #dash-charts,body\.more #dash-mini\{display:grid\}/, 'אבל נפתחים בלחיצה - שום דבר לא אבד');
   assert.match(ADMIN, /#dash-quick,#dash-more\{display:none\}/, 'ובדסקטופ אין בכלל כפתור כזה');
 });
+
+// צ'אט פרטי: הכפתור קיים באפליקציה אבל מוסתר, ונחשף רק למי שהשרת אישר.
+test('אפליקציה: כפתור ההודעות מוצג רק למי שהשרת אישר', () => {
+  assert.match(html, /id="chat-btn"[^>]*style="display:none"/, 'מוסתר כברירת מחדל');
+  assert.match(html, /if\(cb\)\{ if\(j\.chat\)\{ cb\.style\.display=''; chatBadge\(\); \} else cb\.style\.display='none'; \}/,
+    'ונחשף רק לפי התשובה של השרת');
+  assert.match(html, /async function chatApi\(path, body\)/, 'יש גישה לשרת');
+  assert.match(html, /async function showChat\(\)/, 'וחלון שיחה');
+  // אותן דרכי יציאה כמו בחלון התמיכה
+  const f = html.slice(html.indexOf('async function showChat()'), html.indexOf('async function showChat()') + 2200);
+  assert.match(f, /onclick="chatClose\(\)"/, 'יש כפתור סגירה');
+  assert.match(f, /history\.pushState\(\{chatModal:1\}/, 'וכפתור "חזור" סוגר את החלון');
+  assert.match(html, /function chatKey\(e\)\{ if\(e\.key==='Escape'\) chatClose\(\); \}/, 'ו-Escape');
+  assert.match(html, /async function chatBadge\(\)/, 'ויש ציון להודעות שלא נקראו');
+});
