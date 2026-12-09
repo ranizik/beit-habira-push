@@ -532,3 +532,15 @@ test('אפליקציה: כפתור ההודעות מוצג רק למי שהשר�
   assert.ok(!/if\(!j\|\|!j\.ok\|\|!j\.on\)\{ b\.style\.display='none'/.test(bd), 'לא מסתירים על כל כישלון');
   assert.match(html, /if\(open && typeof chatBadge==='function'\) chatBadge\(\);/, 'והמונה מתרענן בכל פתיחת תפריט');
 });
+
+// "האם היא ראתה?" ו"איך אדע שהיא כתבה?" - שתי השאלות שהצ'אט לא ענה עליהן.
+test('אפליקציה: סימון נקראה, וציון על כפתור התפריט', () => {
+  const f = html.slice(html.indexOf('function chatBubbles(j)'), html.indexOf('function chatBubbles(j)') + 1800);
+  assert.match(f, /j\.mateRead/, 'הבועות יודעות עד איפה הצד השני קרא');
+  assert.match(f, /נקראה ✓✓/, 'וההודעה האחרונה שנקראה מסומנת');
+  assert.match(f, /נשלחה ✓/, 'ומה שעוד לא נקרא מסומן כנשלח בלבד');
+  // הציון על ☰ משתמש בנקודה הקיימת, שלא יופיעו שתיים
+  assert.match(html, /window\.chatUnreadN=j\.unread\|\|0;/, 'מספר ההודעות שלא נקראו נשמר');
+  assert.match(html, /window\.orgReqN\|\|window\.chatUnreadN/, 'והנקודה הקיימת על ☰ מתחשבת בו');
+  assert.ok(!/id=['"]chat-dot['"]/.test(html), 'בלי נקודה שנייה נפרדת');
+});

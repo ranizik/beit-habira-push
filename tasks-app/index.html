@@ -398,7 +398,10 @@ function hdrGo(fn){ closeHdrMenu(); try{ fn(); }catch(e){ console.error(e); } }
 document.addEventListener('click',e=>{ if(!e.target.closest('#hdr-menu')&&!e.target.closest('#menu-btn')) closeHdrMenu(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeHdrMenu(); });
 // נקודה על כפתור התפריט כשההתראות כבויות (כדי שלא ייעלם מהעין)
-setInterval(()=>{ const n=document.getElementById('notif-btn'), d=document.getElementById('menu-dot'); if(n&&d) d.style.display=(/🔕/.test(n.textContent)||window.orgReqN)&&curUser?'block':'none'; },2000);
+setInterval(()=>{ const n=document.getElementById('notif-btn'), d=document.getElementById('menu-dot');
+  if(n&&d){ const on=(/🔕/.test(n.textContent)||window.orgReqN||window.chatUnreadN)&&curUser;
+    d.style.display=on?'block':'none';
+    d.style.background=window.chatUnreadN?'#16A34A':'#FF6B57'; } },2000);
 // ── שפות (i18n) ──
 // המילונים: lang/<שפה>.json, ממופים לפי הטקסט העברי שבממשק (נבנים ע״י tools/i18n/build.py).
 // שפה מופעלת רק כשהתרגום שלה הושלם (LANG_READY מתעדכן אוטומטית בבנייה).
@@ -2392,12 +2395,26 @@ function chatTime(ts){
 }
 function chatBubbles(j){
   if(!j||!j.msgs||!j.msgs.length) return '<div style="text-align:center;color:#8A88A8;font-size:13.5px;padding:26px 10px">עוד אין הודעות.<br>כתוב משהו ל'+escA(j&&j.mateName||'שותף')+' 🙂</div>';
-  return j.msgs.map(m=>{
+  // עד איפה היא קראה: כל הודעה שלי עד הנקודה הזו מסומנת "נקראה", והאחרונה שנקראה
+  // מקבלת תווית מלאה. בלי זה אי אפשר לדעת אם ההודעה בכלל נראתה.
+  const ri=j.mateRead?j.msgs.findIndex(m=>m.id===j.mateRead):-1;
+  const lastMineRead=(()=>{ for(let i=Math.min(ri,j.msgs.length-1);i>=0;i--) if(j.msgs[i].from===j.me) return j.msgs[i].id; return null; })();
+  const lastMine=(()=>{ for(let i=j.msgs.length-1;i>=0;i--) if(j.msgs[i].from===j.me) return j.msgs[i].id; return null; })();
+  return j.msgs.map((m,i)=>{
     const mine=m.from===j.me;
+    const seen=mine && ri>=0 && i<=ri;
+    let mark='';
+    if(mine){
+      if(m.id===lastMineRead) mark=' · נקראה ✓✓';
+      else if(seen) mark=' ✓✓';
+      else if(m.id===lastMine) mark=' · נשלחה ✓';
+      else mark=' ✓';
+    }
     return '<div style="display:flex;justify-content:'+(mine?'flex-start':'flex-end')+';margin-bottom:7px">'
       +'<div style="max-width:82%;background:'+(mine?'#EFECFF':'#F4F3FB')+';border-radius:14px;padding:8px 11px">'
       +'<div style="font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word">'+escA(m.text)+'</div>'
-      +'<div style="font-size:11px;color:#8A88A8;margin-top:3px">'+chatTime(m.at)+'</div></div></div>';
+      +'<div style="font-size:11px;color:'+(mark.includes('נקראה')||mark==='  ✓✓'.trim()?'#16A34A':'#8A88A8')+';margin-top:3px">'
+      +chatTime(m.at)+mark+'</div></div></div>';
   }).join('');
 }
 function chatClose(){
@@ -2460,6 +2477,11 @@ async function chatBadge(){
   b.textContent=j.unread?('✉️ הודעות · '+j.unread):'✉️ הודעות';
   b.style.color=j.unread?'#16A34A':'';
   b.style.fontWeight=j.unread?'800':'';
+  // הנקודה על כפתור ☰ - אחרת צריך לפתוח את התפריט כדי לגלות שיש הודעה.
+  // משתמשים בנקודה הקיימת, שלולאה אחת מנהלת, כדי שלא יופיעו שתיים.
+  window.chatUnreadN=j.unread||0;
+  const mb=document.getElementById('menu-btn');
+  if(mb) mb.setAttribute('aria-label', j.unread?('תפריט · '+j.unread+' הודעות חדשות'):'תפריט');
 }
 async function accessApi(path, body){
   try{
@@ -3400,7 +3422,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-09b';
+const APP_VERSION='2026-12-09c';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
