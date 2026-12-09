@@ -525,4 +525,10 @@ test('אפליקציה: כפתור ההודעות מוצג רק למי שהשר�
   assert.match(f, /history\.pushState\(\{chatModal:1\}/, 'וכפתור "חזור" סוגר את החלון');
   assert.match(html, /function chatKey\(e\)\{ if\(e\.key==='Escape'\) chatClose\(\); \}/, 'ו-Escape');
   assert.match(html, /async function chatBadge\(\)/, 'ויש ציון להודעות שלא נקראו');
+  // תקלת רשת במונה ההודעות לא אמורה להעלים כפתור שהשרת אישר
+  const bd = html.slice(html.indexOf('async function chatBadge()'), html.indexOf('async function chatBadge()') + 620);
+  assert.match(bd, /if\(!j\|\|!j\.ok\) return;/, 'כישלון בבדיקה משאיר את הכפתור כמו שהוא');
+  assert.match(bd, /if\(j\.on===false\)\{ b\.style\.display='none'/, 'ורק "סגור" מפורש מהשרת מסתיר');
+  assert.ok(!/if\(!j\|\|!j\.ok\|\|!j\.on\)\{ b\.style\.display='none'/.test(bd), 'לא מסתירים על כל כישלון');
+  assert.match(html, /if\(open && typeof chatBadge==='function'\) chatBadge\(\);/, 'והמונה מתרענן בכל פתיחת תפריט');
 });

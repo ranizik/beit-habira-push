@@ -391,7 +391,8 @@ function closeListMenu(){ document.getElementById('list-menu')?.classList.remove
 function pickList(v){ closeListMenu(); if(v==='__all') showAllTasks(); else if(v==='__new') createList(); else switchList(v||null); }
 document.addEventListener('click',e=>{ if(!e.target.closest('#list-menu')&&!e.target.closest('#list-pick')) closeListMenu(); });
 // ── תפריט בכותרת (כל הכפתורים ברשימה נפתחת) ──
-function toggleHdrMenu(e){ if(e) e.stopPropagation(); const m=document.getElementById('hdr-menu'), b=document.getElementById('menu-btn'); const open=!m.classList.contains('open'); m.classList.toggle('open',open); b.setAttribute('aria-expanded',open?'true':'false'); }
+function toggleHdrMenu(e){ if(e) e.stopPropagation(); const m=document.getElementById('hdr-menu'), b=document.getElementById('menu-btn'); const open=!m.classList.contains('open'); m.classList.toggle('open',open); b.setAttribute('aria-expanded',open?'true':'false');
+  if(open && typeof chatBadge==='function') chatBadge(); }  // בכל פתיחת תפריט: מונה ההודעות מתעדכן
 function closeHdrMenu(){ const m=document.getElementById('hdr-menu'); if(m&&m.classList.contains('open')){ m.classList.remove('open'); document.getElementById('menu-btn').setAttribute('aria-expanded','false'); } }
 function hdrGo(fn){ closeHdrMenu(); try{ fn(); }catch(e){ console.error(e); } }
 document.addEventListener('click',e=>{ if(!e.target.closest('#hdr-menu')&&!e.target.closest('#menu-btn')) closeHdrMenu(); });
@@ -2447,12 +2448,15 @@ async function chatSend(){
   ta.value=''; ta.style.height='auto';
   await chatLoad();
 }
-// ציון על הכפתור כשיש הודעה שלא נקראה
+// ציון על הכפתור כשיש הודעה שלא נקראה.
+// התפקיד שלו הוא להוסיף מספר בלבד. מי שמחליט אם הכפתור מוצג זה checkAccess,
+// לפי תשובת השרת - אחרת תקלת רשת רגעית כאן הייתה מעלימה את הכפתור.
 async function chatBadge(){
   const b=document.getElementById('chat-btn'); if(!b) return;
   const j=await chatApi('unread');
-  if(!j||!j.ok||!j.on){ b.style.display='none'; return; }
-  b.style.display='';
+  if(!j||!j.ok) return;                       // לא הצלחנו לבדוק - משאירים כמו שהוא
+  if(j.on===false){ b.style.display='none'; return; }  // השרת אמר במפורש שהצ'אט סגור
+  b.style.display='';                         // נפתח בינתיים - מופיע בלי צורך לרענן
   b.textContent=j.unread?('✉️ הודעות · '+j.unread):'✉️ הודעות';
   b.style.color=j.unread?'#16A34A':'';
   b.style.fontWeight=j.unread?'800':'';
@@ -3396,7 +3400,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-09a';
+const APP_VERSION='2026-12-09b';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
