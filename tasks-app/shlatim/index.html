@@ -4,6 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>עורך שלטים — בית הבירה והיין</title>
+<script>
+/* מנגנון התאוששות: אם האפליקציה לא עלתה (קובץ חלקי / מטמון תקוע),
+   מנקה את כל המטמון ואת ה-service worker וטוען מחדש פעם אחת. */
+window.__sgOK = false;
+(function(){
+  var FLAG = "sg-heal";
+  window.addEventListener("load", function(){
+    setTimeout(function(){
+      if(window.__sgOK){ try{ sessionStorage.removeItem(FLAG); }catch(e){} return; }
+      var tried = false;
+      try{ tried = sessionStorage.getItem(FLAG) === "1"; }catch(e){}
+      if(tried){
+        if(document.body) document.body.insertAdjacentHTML("afterbegin",
+          '<div style="margin:16px;padding:18px;border-radius:14px;background:#7B2233;color:#FBF8F3;'+
+          'font:16px/1.55 system-ui,sans-serif;direction:rtl">\u05D4\u05D0\u05E4\u05DC\u05D9\u05E7\u05E6\u05D9\u05D4 \u05DC\u05D0 \u05E0\u05D8\u05E2\u05E0\u05D4 \u05DB\u05E8\u05D0\u05D5\u05D9. '+
+          '\u05E1\u05D2\u05D5\u05E8 \u05D5\u05E4\u05EA\u05D7 \u05D0\u05D5\u05EA\u05D4 \u05E9\u05D5\u05D1, \u05D0\u05D5 \u05D4\u05D9\u05DB\u05E0\u05E1 \u05DC-'+
+          'beit-habira.com/tasks/shlatim/ \u05D1\u05D3\u05E4\u05D3\u05E4\u05DF.</div>');
+        return;
+      }
+      try{ sessionStorage.setItem(FLAG, "1"); }catch(e){}
+      var reloaded = false;
+      var go = function(){ if(reloaded) return; reloaded = true; location.reload(); };
+      var jobs = [];
+      if(window.caches && caches.keys)
+        jobs.push(caches.keys().then(function(k){
+          return Promise.all(k.map(function(n){ return caches.delete(n); })); }));
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations)
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+          return Promise.all(rs.map(function(r){ return r.unregister(); })); }));
+      Promise.all(jobs).then(go, go);
+      setTimeout(go, 4000);
+    }, 3000);
+  });
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#7B2233">
 <meta name="mobile-web-app-capable" content="yes">
@@ -139,7 +174,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 15</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 16</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -672,6 +707,7 @@ try{
   if(saved) write(Object.assign({}, DEFAULTS, JSON.parse(saved)));
 }catch(e){}
 render();
+window.__sgOK = true;
 if(document.fonts && document.fonts.ready){ document.fonts.ready.then(render); }
 
 /* ---------- installable web app ---------- */
