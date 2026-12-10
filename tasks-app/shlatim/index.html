@@ -34,6 +34,7 @@
 .sg-band{margin-top:.15em;background:var(--gold);border-radius:.16em;padding:.17em .28em .23em;
   display:flex;align-items:center;justify-content:center;gap:.18em;color:var(--ink)}
 .sg-band.two{justify-content:space-between;gap:.20em}
+.sg-band.one{flex-direction:column;gap:0}
 .sg-main{display:flex;align-items:baseline;gap:.10em}
 .sg-cur{font-weight:700}
 .sg-num{font-weight:700;line-height:1}
@@ -138,7 +139,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 14</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 15</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -169,6 +170,7 @@ button.ghost:hover{background:var(--paper)}
           <option value="pct">אחוז הנחה</option>
           <option value="price">מחיר אחד</option>
           <option value="club">מחיר מועדון + מחיר רגיל</option>
+          <option value="one">כמות במחיר — 3 ב-100</option>
           <option value="multi">1 ב- / 2 ב-</option>
           <option value="notag">ללא תג — טקסט בלבד</option>
         </select>
@@ -182,7 +184,7 @@ button.ghost:hover{background:var(--paper)}
     </div>
 
     <div class="row" id="w-multi" hidden>
-      <label>הצעה ראשונה
+      <label id="w-offer1">הצעה ראשונה
         <input id="f-c1" value="" placeholder="כיתוב, למשל: מחיר רגיל">
         <span class="pair">
           <input id="f-q1" value="1" inputmode="decimal" aria-label="כמות ראשונה">
@@ -191,7 +193,7 @@ button.ghost:hover{background:var(--paper)}
           <input id="f-p1" value="49.90" inputmode="decimal" aria-label="מחיר ראשון">
         </span>
       </label>
-      <label>הצעה שנייה
+      <label id="w-offer2">הצעה שנייה
         <input id="f-c2" value="" placeholder="כיתוב, למשל: מחיר מועדון">
         <span class="pair">
           <input id="f-q2" value="2" inputmode="decimal" aria-label="כמות שנייה">
@@ -326,6 +328,13 @@ function bandHTML(d, k){
   if(d.mode === "price"){
     return '<div class="sg-band"><span class="sg-cur" style="font-size:'+e(.36)+'">₪</span>'+
            '<span class="sg-num" style="font-size:'+e(.80)+'">'+esc(d.main)+'</span></div>';
+  }
+  if(d.mode === "one"){
+    return '<div class="sg-band one">'+
+      (d.c1 ? '<div class="sg-cap" style="font-size:'+e(.17)+'">'+esc(d.c1)+'</div>' : "")+
+      '<div class="sg-lbl" style="font-size:'+e(.38)+'"><span class="sg-qty">'+esc(d.q1)+'</span> ב-</div>'+
+      '<div class="sg-main"><span class="sg-cur" style="font-size:'+e(.46)+'">\u20AA</span>'+
+      '<span class="sg-num" style="font-size:'+e(.98)+'">'+esc(d.p1)+'</span></div></div>';
   }
   if(d.mode === "multi"){
     var half = function(cap, qty, price, extra){
@@ -471,8 +480,10 @@ function render(){
   dropShots();
   var d = read();
   el("w-old").hidden = (d.mode !== "club");
-  el("w-multi").hidden = (d.mode !== "multi");
-  el("w-main").hidden = (d.mode === "multi" || d.mode === "notag");
+  el("w-multi").hidden = (d.mode !== "multi" && d.mode !== "one");
+  el("w-offer2").hidden = (d.mode === "one");
+  el("w-offer1").firstChild.nodeValue = (d.mode === "one") ? "כמות ומחיר" : "הצעה ראשונה";
+  el("w-main").hidden = (d.mode === "multi" || d.mode === "one" || d.mode === "notag");
   el("w-main").firstChild.nodeValue = (d.mode === "pct") ? "אחוז ההנחה" : "המחיר";
 
   var list = activeSizes();

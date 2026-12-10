@@ -2,7 +2,7 @@
    Service worker: makes the app open offline and installable.
    Bump CACHE on every content change so phones pick up the new version. */
 
-var CACHE = "shlatim-v14";
+var CACHE = "shlatim-v15";
 var SHELL = [
   "./",
   "./index.html",
