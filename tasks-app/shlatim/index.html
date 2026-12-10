@@ -70,6 +70,7 @@ window.__sgOK = false;
   display:flex;align-items:center;justify-content:center;gap:.18em;color:var(--ink)}
 .sg-band.two{justify-content:space-between;gap:.20em}
 .sg-band.one{flex-direction:column;gap:0}
+.sg-oneline{display:flex;align-items:baseline;justify-content:center;gap:.07em;white-space:nowrap}
 .sg-main{display:flex;align-items:baseline;gap:.10em}
 .sg-cur{font-weight:700}
 .sg-num{font-weight:700;line-height:1}
@@ -174,7 +175,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 17</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 18</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -255,10 +256,16 @@ button.ghost:hover{background:var(--paper)}
     </div>
 
     <div class="row">
-      <label>המבצע מתאריך
+      <label>תאריכי מבצע
+        <select id="f-dates">
+          <option value="off">ללא תאריכים</option>
+          <option value="on">עם תאריכים</option>
+        </select>
+      </label>
+      <label id="w-from" hidden>המבצע מתאריך
         <input id="f-from" type="date">
       </label>
-      <label>עד תאריך
+      <label id="w-to" hidden>עד תאריך
         <input id="f-to" type="date">
       </label>
       <label>תנאי מבצע (ריק = ללא)
@@ -308,7 +315,7 @@ var SIZES = [
 ];
 var WARN = "אזהרה: צריכה מופרזת של אלכוהול מסוכנת ומזיקה לבריאות";
 var DEFAULTS = {title:"חיסול", sub:"כל היינות במדף זה", mode:"pct", main:"20", old:"119.60",
-                q1:"1", p1:"49.90", q2:"2", p2:"80", c1:"", c2:"", align:"start", from:"", to:"", legal:"המבצע כפוף למלאי. החברה רשאית לשנות או לבטל את המבצע בכל עת.", stock:"בזמן שהמלאי נמשך",
+                q1:"1", p1:"49.90", q2:"2", p2:"80", c1:"", c2:"", align:"start", dates:"off", from:"", to:"", legal:"המבצע כפוף למלאי. החברה רשאית לשנות או לבטל את המבצע בכל עת.", stock:"בזמן שהמלאי נמשך",
                 note:"על המחיר המצוין על גבי הבקבוק", foot:"warn"};
 var KEY = "bhb-signs-v1";
 var el = function(id){ return document.getElementById(id); };
@@ -320,6 +327,7 @@ function read(){
           q2:el("f-q2").value, p2:el("f-p2").value,
           c1:el("f-c1").value, c2:el("f-c2").value,
           align:el("f-align").value,
+          dates:el("f-dates").value,
           from:el("f-from").value, to:el("f-to").value, legal:el("f-legal").value,
           stock:el("f-stock").value,
           note:el("f-note").value, foot:el("f-foot").value};
@@ -330,7 +338,7 @@ function write(d){
   el("f-q1").value=d.q1; el("f-p1").value=d.p1;
   el("f-q2").value=d.q2; el("f-p2").value=d.p2;
   el("f-c1").value=d.c1; el("f-c2").value=d.c2;
-  el("f-align").value=d.align;
+  el("f-align").value=d.align; el("f-dates").value=d.dates||"off";
   el("f-from").value=d.from; el("f-to").value=d.to; el("f-legal").value=d.legal;
   el("f-stock").value=d.stock;
   el("f-note").value=d.note; el("f-foot").value=d.foot;
@@ -343,6 +351,7 @@ function dmy(iso){
 }
 
 function datesLine(d){
+  if(d.dates !== "on") return "";
   var a = dmy(d.from), b = dmy(d.to);
   if(a && b) return "המבצע בתוקף " + a + " \u2013 " + b;
   if(a) return "המבצע בתוקף החל מ-" + a;
@@ -367,9 +376,12 @@ function bandHTML(d, k){
   if(d.mode === "one"){
     return '<div class="sg-band one">'+
       (d.c1 ? '<div class="sg-cap" style="font-size:'+e(.17)+'">'+esc(d.c1)+'</div>' : "")+
-      '<div class="sg-lbl" style="font-size:'+e(.38)+'"><span class="sg-qty">'+esc(d.q1)+'</span> ב-</div>'+
-      '<div class="sg-main"><span class="sg-cur" style="font-size:'+e(.46)+'">\u20AA</span>'+
-      '<span class="sg-num" style="font-size:'+e(.98)+'">'+esc(d.p1)+'</span></div></div>';
+      '<div class="sg-oneline">'+
+      '<span class="sg-num" style="font-size:'+e(.95)+'">'+esc(d.q1)+'</span>'+
+      '<span class="sg-word" style="font-size:'+e(.46)+'">\u05D1-</span>'+
+      '<span class="sg-num" style="font-size:'+e(.95)+'">'+esc(d.p1)+'</span>'+
+      '<span class="sg-cur" style="font-size:'+e(.44)+'">\u20AA</span>'+
+      '</div></div>';
   }
   if(d.mode === "multi"){
     var half = function(cap, qty, price, extra){
@@ -459,7 +471,7 @@ function overflowAt(d, size, fit){
   });
   /* the band must not spill sideways either */
   var wide = false;
-  Array.prototype.forEach.call(sg.querySelectorAll(".sg-band, .sg-half, .sg-main, .sg-lbl, .sg-cap"),
+  Array.prototype.forEach.call(sg.querySelectorAll(".sg-band, .sg-half, .sg-main, .sg-lbl, .sg-cap, .sg-oneline"),
     function(e){ if(e.scrollWidth > e.clientWidth + 1) wide = true; });
   if(wide) return size.h;
   return (inner + padV) - size.h;
@@ -489,7 +501,7 @@ function fitTitle(d, size){
 
 function fitFor(d, size){
   var key = size.id + "|" + d.title + "|" + d.sub + "|" + d.mode + "|" + d.c1 + "|" + d.c2 +
-            "|" + d.note + "|" + d.stock + "|" + d.legal + "|" + d.foot + "|" + d.from + "|" + d.to +
+            "|" + d.note + "|" + d.stock + "|" + d.legal + "|" + d.foot + "|" + d.dates + "|" + d.from + "|" + d.to +
             "|" + d.main + "|" + d.old + "|" + d.q1 + "|" + d.p1 + "|" + d.q2 + "|" + d.p2;
   if(fitCache.key !== key){ fitCache = { key: key, vals: {} }; }
   if(fitCache.vals[size.id] === undefined){
@@ -522,6 +534,7 @@ function dropShots(){
 function render(){
   dropShots();
   var d = read();
+  el("w-from").hidden = el("w-to").hidden = (d.dates !== "on");
   el("w-old").hidden = (d.mode !== "club");
   el("w-multi").hidden = (d.mode !== "multi" && d.mode !== "one");
   el("w-offer2").hidden = (d.mode === "one");
@@ -691,7 +704,7 @@ function doDownload(){
   });
 }
 
-["f-title","f-sub","f-mode","f-main","f-old","f-q1","f-p1","f-q2","f-p2","f-c1","f-c2","f-align","f-from","f-to","f-legal","f-stock","f-note","f-foot"].forEach(function(id){
+["f-title","f-sub","f-mode","f-main","f-old","f-q1","f-p1","f-q2","f-p2","f-c1","f-c2","f-align","f-dates","f-from","f-to","f-legal","f-stock","f-note","f-foot"].forEach(function(id){
   el(id).addEventListener("input", render);
   el(id).addEventListener("change", render);
 });
