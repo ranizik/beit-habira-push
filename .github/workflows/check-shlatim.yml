@@ -1,0 +1,17 @@
+name: Check shlatim
+on: { workflow_dispatch: {} }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for f in index.html sw.js manifest.webmanifest; do
+            echo "=== $f ==="
+            curl -s -o /tmp/$f -D - "https://beit-habira.com/tasks/shlatim/$f" | head -14
+            echo "bytes: $(wc -c < /tmp/$f)"
+            echo "sha:   $(sha256sum /tmp/$f | cut -c1-16)"
+          done
+          echo "=== version / tail ==="
+          grep -o 'גרסה [0-9]*' /tmp/index.html | head -2
+          grep -c 'value="one"' /tmp/index.html || true
+          tail -c 120 /tmp/index.html
