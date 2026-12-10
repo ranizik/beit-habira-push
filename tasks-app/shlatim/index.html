@@ -174,7 +174,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 16</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 17</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -395,15 +395,19 @@ function bandHTML(d, k){
 
 
 var MARK = '<span class="sg-logo"><img src="'+LOGO+'" alt="בית הבירה והיין"></span>';
+/* the fitter re-renders the sign dozens of times; decoding the logo each time
+   eats memory on phones, so measuring uses an empty box of the same size. */
+var MARK_FIT = '<span class="sg-logo"></span>';
 
 function signHTML(d, size, fit){
+  fit = fit || {};
   var warnTxt = d.foot === "warn" ? WARN : "";
   var noteTxt = "";
   var fs = size.card
     ? { note: ".13em", stock: ".11em", warn: ".10em", legal: ".09em" }
     : { note: ".17em", stock: ".14em", warn: ".13em", legal: ".11em" };
   var dates = datesLine(d);
-  var foot = '<div class="sg-foot">'+ MARK +
+  var foot = '<div class="sg-foot">'+ (fit && fit.measure ? MARK_FIT : MARK) +
     '<div class="sg-foottext">'+
     (d.note ? '<div class="sg-note" style="font-size:'+fs.note+'">'+esc(d.note)+'</div>' : "") +
     (dates ? '<div class="sg-dates" style="font-size:'+fs.stock+'">'+esc(dates)+'</div>' : "") +
@@ -412,7 +416,6 @@ function signHTML(d, size, fit){
     (warnTxt ? '<div class="sg-warn" style="font-size:'+fs.warn+'">'+esc(warnTxt)+'</div>' : "") +
     '</div></div>';
   var avail = size.w - 2*(0.48*size.fs);
-  fit = fit || {};
   var k = fit.k || 1;
   var tCap = (d.mode === "notag" ? 1.16 : 0.62) * size.fs;
   var tFs = fit.t || fitSize(d.title, "900", "'Frank Ruhl Libre', Georgia, serif", tCap, avail);
@@ -442,6 +445,8 @@ function ensureFitBox(){
 
 function overflowAt(d, size, fit){
   var box = ensureFitBox();
+  fit = fit || {};
+  fit.measure = true;
   box.innerHTML = signHTML(d, size, fit);
   var sg = box.firstElementChild;
   if(!sg) return 1;
@@ -475,7 +480,7 @@ function fitTitle(d, size){
   var hi = 2.8, lo = 0.70;
   if(overflowAt(d, size, {k: hi}) <= target) return {k: hi};
   if(overflowAt(d, size, {k: lo}) > target) return {k: lo};
-  for(var i = 0; i < 9; i++){
+  for(var i = 0; i < 7; i++){
     var mid = (hi + lo) / 2;
     if(overflowAt(d, size, {k: mid}) <= target){ lo = mid; } else { hi = mid; }
   }
@@ -487,7 +492,10 @@ function fitFor(d, size){
             "|" + d.note + "|" + d.stock + "|" + d.legal + "|" + d.foot + "|" + d.from + "|" + d.to +
             "|" + d.main + "|" + d.old + "|" + d.q1 + "|" + d.p1 + "|" + d.q2 + "|" + d.p2;
   if(fitCache.key !== key){ fitCache = { key: key, vals: {} }; }
-  if(fitCache.vals[size.id] === undefined){ fitCache.vals[size.id] = fitTitle(d, size); }
+  if(fitCache.vals[size.id] === undefined){
+    fitCache.vals[size.id] = fitTitle(d, size);
+    if(fitBox) fitBox.innerHTML = "";
+  }
   return fitCache.vals[size.id];
 }
 
