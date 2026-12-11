@@ -563,8 +563,11 @@ test('אפליקציה: צליל והתרעננות להודעה חדשה - רק
   assert.match(html, /if\(prevN!==undefined && window\.chatUnreadN>prevN\) chatPing\(\);/, 'ולא על ישנות בטעינה ראשונה');
   assert.match(html, /chatSoundBtn\(\); chatSeenN=null;/, 'ופתיחת החלון אינה "הודעה חדשה"');
   // הצליל שייך לצ'אט בלבד - תזכורות משימה נשארות שקטות באפליקציה
-  assert.equal((html.match(/chatPing\(\)/g)||[]).length, 4,
-    'ההגדרה + שלוש קריאות בלבד (chatLoad, chatBadge, כפתור ההפעלה) - לא מכל מקום אחר');
+  assert.equal((html.match(/chatPing\(\)/g)||[]).length, 5,
+    'ההגדרה + ארבע קריאות בלבד (chatLoad, chatBadge, ושתיים בכפתור) - לא מכל מקום אחר');
+  // לחיצה על הפעמון כשהצליל פועל משמיעה אותו; רק לחיצה שנייה מכבה
+  assert.match(html, /if\(Date\.now\(\)-chatSndArm<5000\)\{ chatSndArm=0; chatSoundSet\(false\)/, 'כיבוי רק בלחיצה שנייה ברצף');
+  assert.match(html, /chatSndArm=Date\.now\(\); chatPing\(\);/, 'ולחיצה ראשונה רק משמיעה');
   assert.ok(!/remindPing|taskPing/.test(html), 'אין צליל לתזכורות משימה');
   // אפשר לכבות, וההעדפה נשמרת
   assert.match(html, /localStorage\.getItem\('chatSound'\)!=='0'/, 'ברירת מחדל: פועל');

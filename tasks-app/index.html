@@ -2483,12 +2483,18 @@ function chatSoundBtn(){
   b.setAttribute('aria-label', on?'צליל להודעה חדשה: פועל':'צליל להודעה חדשה: כבוי');
   b.style.opacity=on?'1':'.45';
 }
-function chatSoundToggle(){
-  const on=!chatSoundOn();
+// לחיצה ראשונה כשהצליל פועל *משמיעה* אותו - אחרת אי אפשר לבדוק בלי לכבות
+// בטעות. רק לחיצה שנייה ברצף מכבה.
+let chatSndArm=0;
+function chatSoundSet(on){
   try{ localStorage.setItem('chatSound', on?'1':'0'); }catch(e){}
   chatSoundBtn();
-  if(on) chatPing();                   // שומעים מיד מה הופעל
-  showToast(on?'צליל להודעה חדשה: פועל':'צליל להודעה חדשה: כבוי');
+}
+function chatSoundToggle(){
+  if(!chatSoundOn()){ chatSoundSet(true); chatSndArm=0; chatPing(); showToast('צליל להודעה חדשה: פועל'); return; }
+  if(Date.now()-chatSndArm<5000){ chatSndArm=0; chatSoundSet(false); showToast('צליל להודעה חדשה: כבוי'); return; }
+  chatSndArm=Date.now(); chatPing();
+  showToast('זה הצליל · לחיצה נוספת תכבה אותו');
 }
 // בלי הבדיקה הזו הודעה נכנסת בשקט מוחלט כל עוד האפליקציה פתוחה: הצ'אט לא
 // התרענן מעצמו, והנקודה על ☰ התעדכנה רק בפתיחת התפריט.
@@ -3508,7 +3514,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-11b';
+const APP_VERSION='2026-12-11c';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
