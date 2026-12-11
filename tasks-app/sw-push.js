@@ -71,7 +71,9 @@ self.addEventListener('push', (event) => {
     tag: data.taskId ? 'task-' + data.taskId : undefined,
     renotify: true,
     requireInteraction: MOBILE, // במחשב ההתראה נעלמת לבד למרכז ההודעות ולא נערמת על המסך
-    vibrate: [200, 100, 200],
+    // רטט כפול להודעה אישית, בודד לתזכורת משימה - כדי לזהות בכיס מה נכנס.
+    // הצליל עצמו הוא של מערכת ההפעלה; דפדפן לא יכול לבחור צלצול משלו.
+    vibrate: data.kind === 'chat' ? [120, 60, 120, 60, 240] : [200, 100, 200],
     data: { link: data.link || BASE, act: data.act || '', l3: data.l3 || '', l4: data.l4 || '', rtl: RTL },
   }));
 });

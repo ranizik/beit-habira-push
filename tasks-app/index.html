@@ -2427,12 +2427,64 @@ function chatClose(){
 }
 function chatPop(){ document.getElementById('edit-modal')?.remove(); document.removeEventListener('keydown', chatKey); window.removeEventListener('popstate', chatPop); chatBadge(); }
 function chatKey(e){ if(e.key==='Escape') chatClose(); }
+// ---- צליל כשנכנסת הודעה אישית. בכוונה רק לצ'אט: תזכורות משימה נשארות
+// שקטות בתוך האפליקציה, אחרת כל יום עבודה היה מצלצל. הצליל מיוצר בקוד
+// (WebAudio) ולא מקובץ - בלי הורדה ובלי השהיה בפעם הראשונה.
+let chatAC=null, chatACTried=false;
+function chatSoundOn(){ try{ return localStorage.getItem('chatSound')!=='0'; }catch(e){ return true; } }
+function chatSoundUnlock(){            // דפדפן מתיר אודיו רק אחרי מגע ראשון
+  if(chatACTried) return; chatACTried=true;
+  try{ const C=window.AudioContext||window.webkitAudioContext; if(C) chatAC=new C(); }catch(e){}
+}
+document.addEventListener('pointerdown',chatSoundUnlock,{once:true,capture:true});
+function chatPing(){
+  if(!chatSoundOn()) return;
+  try{
+    if(!chatAC){ chatSoundUnlock(); if(!chatAC) return; }
+    if(chatAC.state==='suspended') chatAC.resume();
+    const t0=chatAC.currentTime;
+    [[880,0],[1174.7,0.13]].forEach(([f,d])=>{   // שני צלילים קצרים, לא צפצוף
+      const o=chatAC.createOscillator(), g=chatAC.createGain();
+      o.type='sine'; o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,t0+d);
+      g.gain.exponentialRampToValueAtTime(0.22,t0+d+0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.26);
+      o.connect(g); g.connect(chatAC.destination); o.start(t0+d); o.stop(t0+d+0.3);
+    });
+  }catch(e){}
+}
+function chatSoundBtn(){
+  const b=document.getElementById('chat-snd'); if(!b) return;
+  const on=chatSoundOn();
+  b.textContent=on?'🔔':'🔕';
+  b.setAttribute('aria-label', on?'צליל להודעה חדשה: פועל':'צליל להודעה חדשה: כבוי');
+  b.style.opacity=on?'1':'.45';
+}
+function chatSoundToggle(){
+  const on=!chatSoundOn();
+  try{ localStorage.setItem('chatSound', on?'1':'0'); }catch(e){}
+  chatSoundBtn();
+  if(on) chatPing();                   // שומעים מיד מה הופעל
+  showToast(on?'צליל להודעה חדשה: פועל':'צליל להודעה חדשה: כבוי');
+}
+// בלי הבדיקה הזו הודעה נכנסת בשקט מוחלט כל עוד האפליקציה פתוחה: הצ'אט לא
+// התרענן מעצמו, והנקודה על ☰ התעדכנה רק בפתיחת התפריט.
+let chatSeenN=null;                    // כמה הודעות ממנה כבר ראינו בחלון הפתוח
+async function chatPoll(){
+  if(document.visibilityState!=='visible'||!curUser) return;
+  const b=document.getElementById('chat-btn'); if(!b||b.style.display==='none') return;
+  if(document.getElementById('chat-list')) await chatLoad();   // הצ'אט פתוח - נכנס לבד
+  else await chatBadge();
+}
+setInterval(chatPoll,20000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') chatPoll(); });
 async function showChat(){
   document.getElementById('edit-modal')?.remove();
   const ov=document.createElement('div'); ov.className='modal-overlay'; ov.id='edit-modal';
   ov.innerHTML='<div class="modal" style="width:min(94vw,460px);max-width:none;box-sizing:border-box;max-height:88vh;display:flex;flex-direction:column;padding:0">'
     +'<div style="display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid #F1F0F8">'
     +'<div style="flex:1;font-weight:800;font-size:16px;color:#1E1B4B" id="chat-title">✉️ הודעות</div>'
+    +'<button type="button" id="chat-snd" onclick="chatSoundToggle()" aria-label="צליל להודעה חדשה" style="width:36px;height:36px;flex:none;border-radius:50%;border:0;background:#F4F3FB;font-size:17px;font-family:inherit;cursor:pointer">🔔</button>'
     +'<button type="button" onclick="chatClose()" aria-label="סגור" style="width:36px;height:36px;flex:none;border-radius:50%;border:0;background:#F4F3FB;color:#1E1B4B;font-size:18px;font-family:inherit;cursor:pointer">✕</button></div>'
     +'<div id="chat-list" style="flex:1;overflow:auto;padding:12px 14px;min-height:180px"><div style="text-align:center;color:#8A88A8;padding:24px">טוען...</div></div>'
     +'<div style="display:flex;gap:7px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid #F1F0F8">'
@@ -2445,6 +2497,7 @@ async function showChat(){
   const ta=document.getElementById('chat-text');
   ta.addEventListener('input',()=>{ ta.style.height='auto'; ta.style.height=Math.min(120,ta.scrollHeight)+'px'; });
   document.getElementById('chat-send').onclick=chatSend;
+  chatSoundBtn(); chatSeenN=null;      // פתיחה אינה "הודעה חדשה" - לא מצלצלים עליה
   await chatLoad();
 }
 async function chatLoad(){
@@ -2453,8 +2506,14 @@ async function chatLoad(){
   if(!j||!j.ok){ box.innerHTML='<div style="text-align:center;color:#8A88A8;padding:24px">'+escA((j&&j.error)||'אין חיבור')+'</div>'; return; }
   chatMe=j.me;
   const t=document.getElementById('chat-title'); if(t) t.textContent='✉️ '+(j.mateName||'הודעות');
+  // צליל רק על הודעה חדשה *ממנה*. שלי כבר שמעתי כשלחצתי "שלח".
+  const theirs=(j.msgs||[]).filter(m=>m.from!==j.me).length;
+  const grew=chatSeenN!==null && theirs>chatSeenN;
+  chatSeenN=theirs;
+  const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<60;
   box.innerHTML=chatBubbles(j);
-  box.scrollTop=box.scrollHeight;
+  if(atEnd||grew) box.scrollTop=box.scrollHeight;   // לא קופצים אם גוללים אחורה בהיסטוריה
+  if(grew) chatPing();
 }
 async function chatSend(){
   const ta=document.getElementById('chat-text'); if(!ta) return;
@@ -2480,7 +2539,10 @@ async function chatBadge(){
   b.style.fontWeight=j.unread?'800':'';
   // הנקודה על כפתור ☰ - אחרת צריך לפתוח את התפריט כדי לגלות שיש הודעה.
   // משתמשים בנקודה הקיימת, שלולאה אחת מנהלת, כדי שלא יופיעו שתיים.
+  const prevN=window.chatUnreadN;
   window.chatUnreadN=j.unread||0;
+  // רק עלייה אמיתית מצלצלת. הבדיקה הראשונה אחרי טעינה לא מצלצלת על הודעות ישנות.
+  if(prevN!==undefined && window.chatUnreadN>prevN) chatPing();
   const mb=document.getElementById('menu-btn');
   if(mb) mb.setAttribute('aria-label', j.unread?('תפריט · '+j.unread+' הודעות חדשות'):'תפריט');
 }
@@ -3423,7 +3485,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-09d';
+const APP_VERSION='2026-12-11a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());

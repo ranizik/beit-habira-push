@@ -552,3 +552,28 @@ test('אפליקציה: מסמנים הודעה שיצאה בלי התראה', (
   assert.ok(!/j\.matePush\?/.test(f), 'ורק false מפורש מהשרת מסמן - לא שרת ישן שלא מחזיר את השדה');
   assert.match(f, /mark\.includes\('בלי התראה'\)\?'#B45309'/, 'והסימון בולט בצבע נפרד');
 });
+
+// הודעה נכנסה בשקט מוחלט כל עוד האפליקציה פתוחה - הצ'אט לא התרענן מעצמו.
+test('אפליקציה: צליל והתרעננות להודעה חדשה - רק בצ׳אט', () => {
+  assert.match(html, /setInterval\(chatPoll,20000\)/, 'בדיקה תקופתית כל עוד האפליקציה פתוחה');
+  assert.match(html, /visibilityState==='visible'\) chatPoll\(\)/, 'וגם מיד בחזרה לאפליקציה');
+  assert.match(html, /if\(document\.getElementById\('chat-list'\)\) await chatLoad\(\);/, 'צ׳אט פתוח - ההודעה נכנסת לבד');
+  // רק הודעה חדשה *ממנה* מצלצלת, ורק עלייה אמיתית
+  assert.match(html, /const grew=chatSeenN!==null && theirs>chatSeenN;/, 'לא מצלצלים על הודעה שלי');
+  assert.match(html, /if\(prevN!==undefined && window\.chatUnreadN>prevN\) chatPing\(\);/, 'ולא על ישנות בטעינה ראשונה');
+  assert.match(html, /chatSoundBtn\(\); chatSeenN=null;/, 'ופתיחת החלון אינה "הודעה חדשה"');
+  // הצליל שייך לצ'אט בלבד - תזכורות משימה נשארות שקטות באפליקציה
+  assert.equal((html.match(/chatPing\(\)/g)||[]).length, 4,
+    'ההגדרה + שלוש קריאות בלבד (chatLoad, chatBadge, כפתור ההפעלה) - לא מכל מקום אחר');
+  assert.ok(!/remindPing|taskPing/.test(html), 'אין צליל לתזכורות משימה');
+  // אפשר לכבות, וההעדפה נשמרת
+  assert.match(html, /localStorage\.getItem\('chatSound'\)!=='0'/, 'ברירת מחדל: פועל');
+  assert.match(html, /id="chat-snd" onclick="chatSoundToggle\(\)"/, 'וכפתור כיבוי בכותרת הצ׳אט');
+  assert.match(html, /addEventListener\('pointerdown',chatSoundUnlock/, 'האודיו נפתח במגע ראשון, כמו שדפדפן דורש');
+});
+
+// רטט שונה להודעה אישית - הצליל עצמו הוא של מערכת ההפעלה ואי אפשר לבחור אותו
+test('Service Worker: רטט כפול להודעה אישית', () => {
+  const sw = fs.readFileSync(path.join(APP, 'sw-push.js'), 'utf8');
+  assert.match(sw, /data\.kind === 'chat' \? \[120, 60, 120, 60, 240\] : \[200, 100, 200\]/, 'צ׳אט מרטט אחרת מתזכורת');
+});
