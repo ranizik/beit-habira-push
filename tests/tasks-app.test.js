@@ -570,6 +570,11 @@ test('אפליקציה: צליל והתרעננות להודעה חדשה - רק
   assert.match(html, /localStorage\.getItem\('chatSound'\)!=='0'/, 'ברירת מחדל: פועל');
   assert.match(html, /id="chat-snd" onclick="chatSoundToggle\(\)"/, 'וכפתור כיבוי בכותרת הצ׳אט');
   assert.match(html, /addEventListener\('pointerdown',chatSoundUnlock/, 'האודיו נפתח במגע ראשון, כמו שדפדפן דורש');
+  // הצליל שנבחר: שני סינוסים רכים + זכר קל של גל. בלי קובץ להוריד.
+  assert.match(html, /\[\[440,0\.5483,0\.05,1\.5,0\.14\],\[659\.25,0\.3472,0\.26,1\.6,0\.16\]\]/, 'שני הצלילים שנבחרו');
+  assert.match(html, /o\.type='sine'/, 'סינוס נקי - בלי הרמוניות, זה מה שמרכך');
+  assert.match(html, /linearRampToValueAtTime\(580,t0\+0\.45\)/, 'והגל מתקרב ונסוג');
+  assert.ok(!/new Audio\(|\.mp3|\.wav/.test(html), 'בלי קובץ שמע - נוצר בקוד');
 });
 
 // רטט שונה להודעה אישית - הצליל עצמו הוא של מערכת ההפעלה ואי אפשר לבחור אותו

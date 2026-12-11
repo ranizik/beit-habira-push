@@ -2437,20 +2437,43 @@ function chatSoundUnlock(){            // דפדפן מתיר אודיו רק א
   try{ const C=window.AudioContext||window.webkitAudioContext; if(C) chatAC=new C(); }catch(e){}
 }
 document.addEventListener('pointerdown',chatSoundUnlock,{once:true,capture:true});
+const PING_D=1.8;                      // אורך הצליל בשניות
+let chatNoise=null;                    // רעש הגל - נוצר פעם אחת ומושמע שוב ושוב
+// מעטפת מדויקת: סינוס נקי עם כניסה איטית (בלי נקישה) ודעיכה מעריכית
+function chatCurve(ac,g,t0,dur,f){
+  const N=240, a=new Float32Array(N);
+  for(let i=0;i<N;i++) a[i]=f(i/(N-1)*dur);
+  try{ g.gain.setValueCurveAtTime(a,t0,dur); }catch(e){ g.gain.value=0; }
+}
 function chatPing(){
   if(!chatSoundOn()) return;
   try{
     if(!chatAC){ chatSoundUnlock(); if(!chatAC) return; }
     if(chatAC.state==='suspended') chatAC.resume();
-    const t0=chatAC.currentTime;
-    [[880,0],[1174.7,0.13]].forEach(([f,d])=>{   // שני צלילים קצרים, לא צפצוף
-      const o=chatAC.createOscillator(), g=chatAC.createGain();
+    const ac=chatAC, t0=ac.currentTime+0.02;
+    // שני צלילים רכים - סינוס נקי בלי הרמוניות
+    [[440,0.5483,0.05,1.5,0.14],[659.25,0.3472,0.26,1.6,0.16]].forEach(([f,amp,st,dec,at])=>{
+      const o=ac.createOscillator(), g=ac.createGain();
       o.type='sine'; o.frequency.value=f;
-      g.gain.setValueAtTime(0.0001,t0+d);
-      g.gain.exponentialRampToValueAtTime(0.22,t0+d+0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.26);
-      o.connect(g); g.connect(chatAC.destination); o.start(t0+d); o.stop(t0+d+0.3);
+      chatCurve(ac,g,t0+st,PING_D-st,(t)=>Math.min(t/at,1)*Math.exp(-t*dec)*amp);
+      o.connect(g); g.connect(ac.destination); o.start(t0+st); o.stop(t0+PING_D+0.05);
     });
+    // זכר קל של גל מתחת - נותן עומק בלי להישמע כרעש
+    if(!chatNoise){
+      chatNoise=ac.createBuffer(1,Math.ceil(PING_D*ac.sampleRate),ac.sampleRate);
+      const d=chatNoise.getChannelData(0);
+      for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    }
+    const src=ac.createBufferSource(); src.buffer=chatNoise;
+    const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=80;
+    const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=200;
+    lp.frequency.setValueAtTime(200,t0);
+    lp.frequency.linearRampToValueAtTime(580,t0+0.45);   // הגל מתקרב
+    lp.frequency.linearRampToValueAtTime(220,t0+PING_D); // ונסוג
+    const ng=ac.createGain();
+    chatCurve(ac,ng,t0,PING_D,(t)=>0.1097*(t<0.45?Math.sin(Math.PI/2*Math.pow(t/0.45,2.2)):Math.exp(-(t-0.45)*2)));
+    src.connect(hp); hp.connect(lp); lp.connect(ng); ng.connect(ac.destination);
+    src.start(t0); src.stop(t0+PING_D);
   }catch(e){}
 }
 function chatSoundBtn(){
@@ -3485,7 +3508,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-11a';
+const APP_VERSION='2026-12-11b';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
