@@ -585,3 +585,53 @@ test('Service Worker: רטט כפול להודעה אישית', () => {
   const sw = fs.readFileSync(path.join(APP, 'sw-push.js'), 'utf8');
   assert.match(sw, /data\.kind === 'chat' \? \[120, 60, 120, 60, 240\] : \[200, 100, 200\]/, 'צ׳אט מרטט אחרת מתזכורת');
 });
+
+// כשל רגעי אחד בהקלטה השאיר משתמשים במסלול המקלדת לתמיד. בודקים את הלוגיקה
+// עצמה, לא את הטקסט: זו השאלה אם מישהו נתקע או לא.
+test('אפליקציה: מצב המקלדת מתאפס - לא נתקעים בו לנצח', () => {
+  const src = grab(/const MIC_KBD_DAYS[\s\S]*?\nfunction micKbdClear[^\n]*\n/, 'micKbd');
+  const mk = (store, ver) => {
+    const ls = {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+    };
+    return new Function('localStorage', 'APP_VERSION', 'showToast',
+      src + ';return {micKbdMode, micKbdSet, micKbdClear};')(ls, ver, () => {});
+  };
+
+  let s = {};
+  let f = mk(s, 'v1');
+  assert.equal(f.micKbdMode(), false, 'ברירת מחדל: הקלטה רגילה');
+  f.micKbdSet();
+  assert.equal(f.micKbdMode(), true, 'אחרי כשל - עוברים למקלדת');
+
+  // אותה רשומה, שבוע וחצי אחורה
+  s['tk_mic_kbd'] = JSON.stringify({ at: Date.now() - 10 * 864e5, ver: 'v1' });
+  assert.equal(mk(s, 'v1').micKbdMode(), false, 'אחרי שבוע מנסים שוב הקלטה רגילה');
+
+  // טרי, אבל האפליקציה עודכנה מאז
+  s['tk_mic_kbd'] = JSON.stringify({ at: Date.now(), ver: 'v1' });
+  assert.equal(mk(s, 'v1').micKbdMode(), true, 'באותה גרסה לא מטרידים שוב');
+  assert.equal(mk(s, 'v2').micKbdMode(), false, 'אבל גרסה חדשה מצדיקה ניסיון נוסף');
+
+  // רשומה ישנה מהפורמט הקודם - לא נשארת לנצח
+  s = { tk_mic_kbd: '1' };
+  f = mk(s, 'v1');
+  assert.equal(f.micKbdMode(), true, 'רשומה ישנה עדיין תקפה כרגע');
+  assert.notEqual(s['tk_mic_kbd'], '1', 'אבל מומרת לפורמט עם תאריך, כדי שתפוג בבוא היום');
+
+  f.micKbdClear();
+  assert.equal(f.micKbdMode(), false, 'והכפתור באבחון עדיין מאפס מיד');
+});
+
+// "המשימות שלי נעלמו" הוא כמעט תמיד עמידה על הרשימה הלא נכונה
+test('אפליקציה: רשימה ריקה מפנה למשימות שבמקום אחר', () => {
+  assert.match(html, /function countElsewhere\(\)/, 'סופרים כמה פתוחות יש ברשימות האחרות');
+  assert.match(html, /if\(elseN!==null && Date\.now\(\)-elseAt<60000\) return elseN;/, 'עם מטמון - לא קוראים בכל רינדור');
+  assert.match(html, /\.filter\(t=>t&&!t\.done\)\.length/, 'וסופרים רק פתוחות');
+  assert.match(html, /if\(allView \|\| !\(curList\|\|Object\.keys\(myLists\|\|\{\}\)\.length\)\) return base;/,
+    'בלי רשימה אחרת, ובתצוגת הכול - לא מציגים כלום');
+  assert.match(html, /onclick="showAllTasks\(\)"[^>]*>📋 הצג את כל המשימות/, 'ותיקון בלחיצה אחת');
+  assert.match(html, /const box=document\.getElementById\('tk-else'\); if\(!box\) return;/, 'והמסך אולי התחלף בינתיים');
+});

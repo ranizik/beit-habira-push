@@ -1837,8 +1837,41 @@ const FIRST_EX={he:'לקנות חלב מחר ב-8',en:'Buy milk tomorrow at 8',a
 function firstExample(){ return FIRST_EX[curLang]||FIRST_EX.he; }
 function firstDone(){ try{ return localStorage.getItem('tk_first_done')==='1'; }catch(e){ return true; } }
 function markFirstDone(){ try{ localStorage.setItem('tk_first_done','1'); }catch(e){} }
+// רשימה ריקה היא הסיבה הנפוצה ל"המשימות שלי נעלמו": המשתמש פשוט עומד על
+// הרשימה הלא נכונה. עד היום זה נכתב רק במסך האבחון, שכמעט אף אחד לא פותח.
+let elseN=null, elseAt=0;
+async function countElsewhere(){
+  if(elseN!==null && Date.now()-elseAt<60000) return elseN;   // לא קוראים בכל רינדור
+  const here=curList||null;
+  const ids=[null].concat(Object.keys(myLists||{})).filter(id=>id!==here);
+  let n=0;
+  for(const id of ids){
+    try{
+      const v=(await listTasksRef(id).once('value')).val()||{};
+      n+=Object.values(v).filter(t=>t&&!t.done).length;
+    }catch(e){}
+  }
+  elseN=n; elseAt=Date.now(); return n;
+}
+function elseCheck(){
+  setTimeout(async()=>{
+    if(!document.getElementById('tk-else')) return;
+    const n=await countElsewhere();
+    const box=document.getElementById('tk-else'); if(!box) return;   // המסך התחלף בינתיים
+    box.innerHTML = n>0
+      ? '<div style="max-width:420px;margin:0 auto;background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:13px 15px;text-align:center">'
+        +'<div style="font-size:14.5px;color:#92400E;line-height:1.6">יש לך <b>'+n+'</b> משימות פתוחות ברשימה אחרת.</div>'
+        +'<button onclick="showAllTasks()" style="margin-top:10px;border:0;border-radius:11px;background:#1E1B4B;color:#fff;padding:10px 18px;font-size:14.5px;font-weight:700;font-family:inherit;cursor:pointer">📋 הצג את כל המשימות</button></div>'
+      : '';
+  },0);
+}
 function emptyStateHtml(){
-  if(firstDone()) return '<div class="empty">אין משימות — לחץ על המיקרופון ותגיד את הראשונה!</div>';
+  if(firstDone()){
+    const base='<div class="empty">אין משימות — לחץ על המיקרופון ותגיד את הראשונה!</div>';
+    if(allView || !(curList||Object.keys(myLists||{}).length)) return base;  // אין לאן ללכת
+    elseCheck();
+    return base+'<div id="tk-else"></div>';
+  }
   return '<div class="empty" style="padding:4px 0">'
     +'<div style="background:#1E1B4B;color:#fff;border-radius:20px;padding:22px 18px;max-width:420px;margin:0 auto;text-align:center">'
     +'<div style="font-size:18px;font-weight:800;margin-bottom:6px">נתחיל ממשימה אחת</div>'
@@ -1859,9 +1892,21 @@ function tryFirstTask(){
   setTimeout(close,1500);
 }
 let micStarting=false;
-// מכשיר שבו ההקלטה נכשלה פעם אחת - עובר לצמיתות להכתבה של המקלדת, בלי שגיאות חוזרות
-function micKbdMode(){ try{ return localStorage.getItem('tk_mic_kbd')==='1'; }catch(e){ return false; } }
-function micKbdSet(){ try{ localStorage.setItem('tk_mic_kbd','1'); }catch(e){} }
+// מכשיר שבו ההקלטה נכשלה עובר להכתבה של המקלדת, בלי שגיאות חוזרות.
+// אבל לא לנצח: כשל רגעי אחד השאיר משתמשים במסלול האיטי לתמיד, והיציאה
+// היחידה הייתה קישור קטן בתוך מסך האבחון. עכשיו מנסים שוב אחרי שבוע,
+// וגם אחרי כל עדכון גרסה - אולי מה שנכשל כבר תוקן.
+const MIC_KBD_DAYS=7;
+function micKbdMode(){
+  try{
+    const raw=localStorage.getItem('tk_mic_kbd'); if(!raw) return false;
+    if(raw==='1'){ micKbdSet(); return true; }      // רשומה ישנה בלי תאריך - מתחילים למדוד מעכשיו
+    const v=JSON.parse(raw);
+    if(v.ver!==APP_VERSION) return false;           // גרסה חדשה - שווה לנסות שוב
+    return Date.now()-(v.at||0) < MIC_KBD_DAYS*864e5;
+  }catch(e){ return false; }
+}
+function micKbdSet(){ try{ localStorage.setItem('tk_mic_kbd',JSON.stringify({at:Date.now(),ver:APP_VERSION})); }catch(e){} }
 function micKbdClear(){ try{ localStorage.removeItem('tk_mic_kbd'); }catch(e){} showToast('נחזור לנסות הקלטה רגילה'); }
 // ההכתבה של אפל: פותחים את שדה הטקסט ומכוונים למיקרופון שבמקלדת
 function micKeyboard(){
@@ -3514,7 +3559,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-11c';
+const APP_VERSION='2026-12-12a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
