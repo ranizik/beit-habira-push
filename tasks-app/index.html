@@ -3451,8 +3451,24 @@ function calHtml(list, card, c){
     setTimeout(()=>{ try{ showToast('\u270b גוררים משימה ליום אחר מסימן היד שבצד'); }catch(e){} },900); } }catch(e){}
   const wrap=t=>'<div class="cal-drag" data-tid="'+t.id+'">'+GRIP_HTML+card(t)+'</div>';
   h+= on.length ? on.map(wrap).join('') : '<div class="empty">אין משימות ביום הזה</div>';
-  const nod=list.filter(t=>!t.date&&!t.done);
+  // תצוגת לוח מראה חלון זמן, אז משימה באיחור מחודש שעבר פשוט לא נראתה -
+  // והמונה למטה המשיך לספור אותה. דווקא מה שבאיחור חייב לקפוץ לעין.
+  const inRange=calView==='month'
+    ? (d)=>d.slice(0,7)===calCursor
+    : (()=>{ const b=calParse(calPick), s=new Date(b.getFullYear(),b.getMonth(),b.getDate()-b.getDay());
+        const a=calKey(s), z=calKey(new Date(s.getFullYear(),s.getMonth(),s.getDate()+6));
+        return (d)=>d>=a&&d<=z; })();
+  const open=list.filter(t=>!t.done);
+  // מה שכבר מוצג בתאים של הטווח לא חוזר שוב למטה
+  const late=open.filter(t=>t.date&&c.isLate(t)&&!inRange(t.date)).sort((a,b)=>a.date<b.date?-1:1);
+  if(late.length) h+='<div class="sec late">באיחור ('+late.length+')</div>'+late.map(wrap).join('');
+  const nod=open.filter(t=>!t.date);
   if(nod.length) h+='<div class="sec">בלי תאריך</div>'+nod.map(wrap).join('');
+  // ומה שעוד לא הגיע ויושב מחוץ לטווח - שורה אחת, בלי להציף את המסך
+  const shown=new Set(late.concat(nod).map(t=>t.id));
+  const far=open.filter(t=>t.date&&!shown.has(t.id)&&!inRange(t.date));
+  if(far.length) h+='<button class="more-done" onclick="setCalView(\'list\')">'
+    +far.length+' משימות בתאריכים אחרים · הצג ברשימה ←</button>';
   return h;
 }
 function render(){
@@ -3594,7 +3610,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-14b';
+const APP_VERSION='2026-12-14c';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());

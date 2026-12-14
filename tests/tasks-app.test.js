@@ -670,3 +670,18 @@ test('אפליקציה: "כל המשימות" פותח באמת הכול', () =>
   assert.match(html, /function setShowDone\(v\)\{/, 'ונשמר בכל החלפה');
   assert.ok(!/onclick="showDone=(true|false);render\(\)"/.test(html), 'אף כפתור לא משנה את זה בלי לשמור');
 });
+
+// בתצוגת שבוע נראו 2 משימות בזמן שלמטה היה כתוב "פתוחות: 6" - הארבע הנותרות
+// היו בתאריכים מחוץ לטווח, ושתיים מהן באיחור של חודש.
+test('אפליקציה: תצוגת לוח לא מעלימה משימות מחוץ לטווח', () => {
+  const f = html.slice(html.indexOf('const on=list.filter(t=>calCovers(t,calPick));'), html.indexOf('function render(){'));
+  assert.match(f, /const late=open\.filter\(t=>t\.date&&c\.isLate\(t\)&&!inRange\(t\.date\)\)/, 'מה שבאיחור ומחוץ לטווח מוצג במפורש');
+  assert.match(f, /'<div class="sec late">באיחור \('\+late\.length\+'\)<\/div>'/, 'עם מונה');
+  assert.match(f, /const nod=open\.filter\(t=>!t\.date\);/, 'וגם מה שבלי תאריך');
+  assert.match(f, /const far=open\.filter\(t=>t\.date&&!shown\.has\(t\.id\)&&!inRange\(t\.date\)\)/, 'והעתידיים');
+  assert.match(f, /\+far\.length\+' משימות בתאריכים אחרים · הצג ברשימה ←<\/button>'/, 'בשורה אחת, בלי להציף');
+  // בלי זה משימה שכבר מוצגת בתא של השבוע הייתה מופיעה שוב למטה
+  assert.match(f, /calView==='month'\s*\?\s*\(d\)=>d\.slice\(0,7\)===calCursor/, 'טווח החודש');
+  assert.match(f, /return \(d\)=>d>=a&&d<=z;/, 'וטווח השבוע');
+  assert.match(f, /const shown=new Set\(late\.concat\(nod\)\.map\(t=>t\.id\)\);/, 'ואין כפילות בין הקטעים');
+});
