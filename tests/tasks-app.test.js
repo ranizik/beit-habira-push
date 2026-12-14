@@ -655,3 +655,18 @@ test('אפליקציה: מסבירים כשסינון מסתיר את כל המ�
   assert.match(cf, /if\(s\) s\.value='';/, 'מנקה חיפוש');
   assert.match(cf, /setCat\(''\);/, 'ומנקה קטגוריה - וזה גם מרנדר מחדש');
 });
+
+// "כל המשימות" הראה רק את הפתוחות, והבחירה להציג בוצעו נשכחה בכל טעינה
+test('אפליקציה: "כל המשימות" פותח באמת הכול', () => {
+  const f = html.slice(html.indexOf('function showAllTasks()'), html.indexOf('function subscribeTasks()'));
+  assert.match(f, /allView=true;/, 'כל הרשימות, לא רק הנוכחית');
+  assert.match(f, /whoFilter='';/, 'בלי סינון אחריות');
+  assert.match(f, /curCat='';/, 'בלי סינון קטגוריה');
+  assert.match(f, /if\(fs\) fs\.value='';/, 'ובלי חיפוש שנשאר מקודם');
+  assert.match(f, /showDone=true;/, 'וגם מה שכבר בוצע');
+  assert.ok(!/setCat\(|setShowDone\(/.test(f), 'בלי רינדור כפול לפני שהנתונים נטענו');
+  // הבחירה נשמרת, אחרת "בוצעו" נסגר שוב בכל פתיחה של האפליקציה
+  assert.match(html, /showDone=localStorage\.getItem\('tk_show_done'\)==='1'/, 'נטען מהמכשיר');
+  assert.match(html, /function setShowDone\(v\)\{/, 'ונשמר בכל החלפה');
+  assert.ok(!/onclick="showDone=(true|false);render\(\)"/.test(html), 'אף כפתור לא משנה את זה בלי לשמור');
+});

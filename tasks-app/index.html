@@ -2040,7 +2040,13 @@ function listNameOf(l){ return !l||l==='me'?'שלי':((myLists[l]&&myLists[l].na
 function allOff(){ allRefs.forEach(r=>r.off()); allRefs=[]; allParts={}; }
 function mergeAll(){ const out={}; for(const [l,part] of Object.entries(allParts)) for(const [k,t] of Object.entries(part||{})){ if(t&&typeof t==='object'){ const key=l+'~'+k; out[key]={...t,id:key,_l:l}; } } tasks=out; render(); renderLists(); }
 function subscribeAll(){ allOff(); [null,...Object.keys(myLists)].forEach(l=>{ const r=listTasksRef(l); allRefs.push(r); r.on('value',snap=>{ allParts[l||'me']=snap.val()||{}; mergeAll(); },()=>{ delete allParts[l||'me']; mergeAll(); }); }); }
-function showAllTasks(){ if(tasksStarted){ tasksRef.off(); tasksStarted=false; } allView=true; curList=null; whoFilter=''; tasks={}; tasksRef=listTasksRef(null); subscribeAll(); renderLists(); render(); }
+// "כל המשימות" אומר כל המשימות: כל הרשימות, בלי סינון, וגם מה שכבר בוצע
+function showAllTasks(){ if(tasksStarted){ tasksRef.off(); tasksStarted=false; } allView=true; curList=null; whoFilter=''; showDone=true;
+  // מנקים ישירות ולא דרך setCat/setShowDone - הן מרנדרות, ואנחנו עוד לפני טעינת הנתונים
+  curCat=''; try{ localStorage.setItem('tasks_cur_cat',''); localStorage.setItem('tk_show_done','1'); }catch(e){}
+  const fc=document.getElementById('f-cat'); if(fc) fc.value='';
+  const fs=document.getElementById('f-search'); if(fs) fs.value='';
+  tasks={}; tasksRef=listTasksRef(null); subscribeAll(); renderLists(); render(); }
 function subscribeTasks(){
   let firstLoad=true;
   tasksRef.on('value',snap=>{tasks=snap.val()||{};
@@ -3261,7 +3267,11 @@ function renderCats(){
   bar.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>setCat(b.getAttribute('data-c')));
 }
 // ── מחיקה של כמה משימות יחד ──
-let selectMode=false, showDone=false; const selected=new Set();
+// "בוצעו" היה נסגר מחדש בכל טעינה ובכל מעבר רשימה, אז "כל המשימות" מעולם
+// לא הראה באמת את הכול. הבחירה נשמרת במכשיר.
+let selectMode=false, showDone=false; try{ showDone=localStorage.getItem('tk_show_done')==='1'; }catch(e){}
+function setShowDone(v){ showDone=!!v; try{ localStorage.setItem('tk_show_done',v?'1':'0'); }catch(e){} render(); }
+const selected=new Set();
 function rowClick(id){ if(selectMode) toggleSel(id); else editTask(id); }
 function toggleSel(id){ selected.has(id)?selected.delete(id):selected.add(id); render(); }
 function setSelectMode(on){ selectMode=on; selected.clear(); render(); }
@@ -3486,8 +3496,8 @@ function render(){
   let html='';
   groups.forEach(([title,arr,cls])=>{ if(arr.length) html+='<div class="sec '+cls+'">'+title+'</div>'+arr.map(card).join(''); });
   if(doneL.length){
-    if(showDone||q||selectMode) html+='<div class="sec">בוצעו</div>'+doneL.map(card).join('')+(q||selectMode?'':'<button class="more-done" onclick="showDone=false;render()">הסתר משימות שבוצעו</button>');
-    else html+='<button class="more-done" onclick="showDone=true;render()">'+doneL.length+' משימות שבוצעו ←</button>';
+    if(showDone||q||selectMode) html+='<div class="sec">בוצעו</div>'+doneL.map(card).join('')+(q||selectMode?'':'<button class="more-done" onclick="setShowDone(false)">הסתר משימות שבוצעו</button>');
+    else html+='<button class="more-done" onclick="setShowDone(true)">'+doneL.length+' משימות שבוצעו ←</button>';
   }
   if(!firstDone() && Object.keys(tasks).length){ markFirstDone(); try{ showToast('המשימה הראשונה שלך נרשמה 🎉'); }catch(e){} }
   const tbl=document.getElementById('tbl-body');
@@ -3584,7 +3594,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-14a';
+const APP_VERSION='2026-12-14b';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
