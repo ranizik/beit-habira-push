@@ -635,3 +635,23 @@ test('אפליקציה: רשימה ריקה מפנה למשימות שבמקום
   assert.match(html, /onclick="showAllTasks\(\)"[^>]*>📋 הצג את כל המשימות/, 'ותיקון בלחיצה אחת');
   assert.match(html, /const box=document\.getElementById\('tk-else'\); if\(!box\) return;/, 'והמסך אולי התחלף בינתיים');
 });
+
+// רשימה שנראית ריקה כי סינון ישן נשאר דבוק - קרה באמת: משימה שנוספה
+// ל"קניות בום" לא נראתה, כי קטגוריה "עבודה" נבחרה פעם אחת ונשמרה במכשיר.
+test('אפליקציה: מסבירים כשסינון מסתיר את כל המשימות', () => {
+  assert.match(html, /function filterReasons\(\)/, 'אומרים *איזה* סינון חוסם');
+  assert.match(html, /if\(curCat\) r\.push\('קטגוריה: '\+curCat\);/, 'קטגוריה');
+  assert.match(html, /if\(curList&&whoFilter==='me'\) r\.push\('רק מה שעליי'\);/, 'סינון אחריות');
+  assert.match(html, /if\(q\) r\.push\('חיפוש: "'\+q\+'"'\);/, 'וגם חיפוש פתוח');
+  assert.match(html, /const hidden=Object\.keys\(tasks\|\|\{\}\)\.length, why=filterReasons\(\);/, 'סופרים מה מוסתר');
+  assert.match(html, /if\(hidden && why\.length\)\{/, 'ורק כששניהם מתקיימים - אחרת זו באמת רשימה ריקה');
+  assert.match(html, /onclick="clearFilters\(\)"/, 'ותיקון בלחיצה אחת');
+  // שם קטגוריה מגיע מהמשתמש ונכנס ל-HTML
+  const f = html.slice(html.indexOf('function emptyStateHtml()'), html.indexOf('function tryFirstTask()'));
+  assert.match(f, /esc\(why\.join\(' · '\)\)/, 'ושם הקטגוריה מנוקה לפני הצגה');
+  // clearFilters חייב לנקות את שלושתם, אחרת המסך יישאר ריק אחרי הלחיצה
+  const cf = html.slice(html.indexOf('function clearFilters()'), html.indexOf('function emptyStateHtml()'));
+  assert.match(cf, /whoFilter='';/, 'מנקה אחריות');
+  assert.match(cf, /if\(s\) s\.value='';/, 'מנקה חיפוש');
+  assert.match(cf, /setCat\(''\);/, 'ומנקה קטגוריה - וזה גם מרנדר מחדש');
+});
