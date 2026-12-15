@@ -166,6 +166,17 @@ button.ghost:hover{background:var(--paper)}
 .pv{display:grid;gap:5px;justify-items:center;flex-shrink:0;cursor:pointer}
 .pv b{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frame{overflow:hidden;box-shadow:0 2px 10px rgba(26,22,19,.14);border-radius:4px}
+.multi{margin-top:14px}
+.multi-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mini{border:1px solid var(--gold);background:transparent;color:inherit;border-radius:999px;
+  padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
+.mini:hover{background:rgba(207,160,80,.14)}
+#items{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.item{display:flex;gap:8px;align-items:center}
+.item input{flex:1;min-width:0}
+.item .x{flex:0 0 auto;width:34px;height:34px;border-radius:999px;border:1px solid #d8cfc2;
+  background:transparent;font-size:18px;line-height:1;cursor:pointer;color:inherit}
+.hint{margin:8px 0 0;font-size:13px;opacity:.75}
 
 /* ---- print ---- */
 .sheet{display:none}
@@ -176,6 +187,8 @@ button.ghost:hover{background:var(--paper)}
   .wrap{display:none}
   .sheet{display:flex;width:1123px;height:794px;align-items:center;justify-content:center;
     background:#fff;page-break-after:always;overflow:hidden;position:relative}
+  .sheet .grid{display:grid;justify-content:center;align-content:center;justify-items:center;
+    align-items:center;gap:18px;width:100%;height:100%}
   .sheet:last-child{page-break-after:auto}
   .sheet .cut{outline:1px dashed #9a9a9a;outline-offset:8px}
   .sheet .cap{position:absolute;bottom:18px;left:0;right:0;text-align:center;
@@ -188,7 +201,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 22</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 23</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -308,6 +321,16 @@ button.ghost:hover{background:var(--paper)}
       <label class="chip"><input type="checkbox" id="s-lg" checked><span>גדול A4</span></label>
     </div>
 
+    <div class="multi" id="multibox">
+      <div class="multi-head">
+        <span class="sizes-lbl">כמה שלטים בדף:</span>
+        <button type="button" class="mini" id="btn-additem">+ הוסף שלט</button>
+        <label class="chip"><input type="checkbox" id="f-fill" checked><span>למלא את הדף בעותקים</span></label>
+      </div>
+      <div id="items"></div>
+      <p class="hint" id="items-hint"></p>
+    </div>
+
     <div class="btns">
       <button id="btn-print">הדפסה</button>
       <button id="btn-png" class="alt">הורדה כתמונות</button>
@@ -357,6 +380,7 @@ function read(){
           c1:el("f-c1").value, c2:el("f-c2").value,
           align:el("f-align").value, orient:el("f-orient").value,
           unit:el("f-unit").value,
+          items:readItems(), fill:el("f-fill").checked,
           dates:el("f-dates").value,
           from:el("f-from").value, to:el("f-to").value, legal:el("f-legal").value,
           stock:el("f-stock").value,
@@ -587,6 +611,48 @@ function activeSizes(){
   return (el("f-orient").value === "port") ? on.map(turned) : on;
 }
 
+var MAXITEMS = 12;
+function itemRow(v){
+  v = v || {};
+  var row = document.createElement("div");
+  row.className = "item";
+  row.innerHTML =
+    '<input class="i-title" placeholder="כותרת" value="' + esc(v.title || "") + '">' +
+    '<input class="i-main" placeholder="מחיר" value="' + esc(v.main || "") + '">' +
+    '<input class="i-old" placeholder="מחיר רגיל" value="' + esc(v.old || "") + '">' +
+    '<button type="button" class="x" title="הסר">\u00D7</button>';
+  row.querySelector(".x").addEventListener("click", function(){ row.remove(); render(); });
+  Array.prototype.forEach.call(row.querySelectorAll("input"), function(i){
+    i.addEventListener("input", render);
+  });
+  return row;
+}
+function readItems(){
+  return Array.prototype.map.call(el("items").children, function(r){
+    return {title: r.querySelector(".i-title").value,
+            main:  r.querySelector(".i-main").value,
+            old:   r.querySelector(".i-old").value};
+  }).filter(function(r){ return r.title || r.main || r.old; });
+}
+/* every sign that goes on the page: the form itself, or one per listed row */
+function variants(d){
+  if(!d.items || !d.items.length) return [d];
+  return [d].concat(d.items.slice(0, MAXITEMS).map(function(r){
+    var v = {}; for(var k in d) v[k] = d[k];
+    if(r.title) v.title = r.title;
+    if(r.main){ v.main = r.main; v.p1 = r.main; }
+    if(r.old){ v.old = r.old; v.p2 = r.old; }
+    return v;
+  }));
+}
+function gridOf(s, d){
+  var sw = (d.orient === "port") ? 794 : 1123;
+  var sh = (d.orient === "port") ? 1123 : 794;
+  var g = 18;
+  return {cols: Math.max(1, Math.floor((sw + g) / (s.w + g))),
+          rows: Math.max(1, Math.floor((sh + g) / (s.h + g)))};
+}
+
 var shotURLs = [];
 function dropShots(){
   shotURLs.forEach(function(u){ try{ URL.revokeObjectURL(u); }catch(e){} });
@@ -606,6 +672,7 @@ function render(){
   el("w-main").firstChild.nodeValue = (d.mode === "pct") ? "אחוז ההנחה" : "המחיר";
 
   var list = activeSizes();
+  var vs = variants(d);
   var pv = el("previews"); pv.innerHTML = "";
   var sh = el("sheets"); sh.innerHTML = "";
 
@@ -620,20 +687,47 @@ function render(){
     box.dataset.size = s.id;
     box.innerHTML = '<b>'+(s.short || s.label)+'</b><div class="frame" style="width:'+Math.round(s.w*scale)+
       'px;height:'+Math.round(s.h*scale)+'px"><div style="transform:scale('+scale+
-      ');transform-origin:top right">'+signHTML(d,s,fitFor(d,s))+'</div></div>';
+      ');transform-origin:top right">'+signHTML(vs[0],s,fitFor(vs[0],s))+'</div></div>';
     box.addEventListener("click", function(){ openViewer(s.id); });
     box.addEventListener("keydown", function(e){
       if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openViewer(s.id); }
     });
     pv.appendChild(box);
 
-    var sheet = document.createElement("div");
-    sheet.className = "sheet";
-    sheet.dataset.size = s.id;
-    sheet.innerHTML = '<div class="frame'+(s.cut?" cut":"")+'">'+signHTML(d,s,fitFor(d,s))+'</div>'+
-      (s.cut ? '<div class="cap">'+s.label+' — לגזור לאורך הקו המקווקו</div>' : "");
-    sh.appendChild(sheet);
+    var g = gridOf(s, d);
+    var per = g.cols * g.rows;
+    var tiles = [];
+    vs.forEach(function(v, i){ tiles.push(i); });
+    if(el("f-fill").checked && per > 1){
+      var want = Math.ceil(tiles.length / per) * per;
+      while(tiles.length < want){ tiles.push(tiles.length % vs.length); }
+    }
+    for(var pg = 0; pg < tiles.length; pg += per){
+      var page = tiles.slice(pg, pg + per);
+      var sheet = document.createElement("div");
+      sheet.className = "sheet";
+      sheet.dataset.size = s.id;
+      var cells = page.map(function(vi){
+        return '<div class="frame'+(s.cut?" cut":"")+'" data-size="'+s.id+'" data-idx="'+vi+
+               '" style="width:'+s.w+'px;height:'+s.h+'px">'+
+               signHTML(vs[vi], s, fitFor(vs[vi], s))+'</div>';
+      }).join("");
+      sheet.innerHTML = '<div class="grid" style="grid-template-columns:repeat('+
+        Math.min(g.cols, page.length)+',max-content)">'+cells+'</div>'+
+        (s.cut ? '<div class="cap">'+s.label+' — לגזור לאורך הקו המקווקו</div>' : "");
+      sh.appendChild(sheet);
+    }
   });
+
+  var small = list.filter(function(s){ return gridOf(s, d).cols * gridOf(s, d).rows > 1; });
+  el("items-hint").textContent = vs.length > 1
+    ? vs.length + " שלטים בדף (העליון + הרשימה). " + (small.length
+        ? "בגדלים הקטנים הם מסודרים כמה בדף — " + small.map(function(s){
+            var g = gridOf(s, d); return s.short + ": " + (g.cols*g.rows) + " בדף"; }).join(", ") + "."
+        : "בגדלים שבחרת נכנס שלט אחד בדף.")
+    : (small.length
+        ? "אפשר להוסיף שלטים עם מחירים שונים — הם יסודרו כמה בדף. כרגע הדף מתמלא בעותקים של אותו שלט."
+        : "אפשר להוסיף שלטים עם מחירים שונים. בגדלים שבחרת נכנס שלט אחד בדף.");
 
   try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){}
 }
@@ -721,18 +815,31 @@ function setPageCSS(port){
 
 
 function doPrint(){
-  var d = read(), list = activeSizes();
+  var d = read(), list = activeSizes(), vs = variants(d);
   busy(true); say("מכין את הקבצים להדפסה…");
-  Promise.all(list.map(function(s){ return signPNG(d, s); }))
-    .then(function(shots){
-      list.forEach(function(s, i){
-        var sheet = el("sheets").querySelector('[data-size="' + s.id + '"]');
-        if(!sheet) return;
-        var frame = sheet.querySelector(".frame");
-        frame.innerHTML = '<img class="shot" src="' + shots[i].url +
-          '" width="' + s.w + '" height="' + s.h + '" alt="">';
+  /* one image per sign per size, rendered one at a time so phones cope */
+  var jobs = [];
+  list.forEach(function(s){ vs.forEach(function(v, i){ jobs.push({s: s, v: v, i: i}); }); });
+  var urls = {}, made = [];
+  var seq = Promise.resolve();
+  jobs.forEach(function(j){
+    seq = seq.then(function(){
+      return signPNG(j.v, j.s).then(function(shot){
+        urls[j.s.id + "|" + j.i] = shot.url;
+        made.push(shot.url);
       });
-      shotURLs = shots.map(function(sh){ return sh.url; });
+    });
+  });
+  seq
+    .then(function(){
+      Array.prototype.forEach.call(el("sheets").querySelectorAll(".frame"), function(frame){
+        var u = urls[frame.dataset.size + "|" + frame.dataset.idx];
+        if(!u) return;
+        frame.innerHTML = '<img class="shot" src="' + u +
+          '" width="' + frame.style.width.replace("px","") +
+          '" height="' + frame.style.height.replace("px","") + '" alt="">';
+      });
+      shotURLs = made;
       setPageCSS(d.orient === "port");
       say("");
       busy(false);
@@ -747,16 +854,19 @@ function doPrint(){
 
 /* ---------- download ---------- */
 function doDownload(){
-  var d = read(), list = activeSizes();
-  busy(true); say("מכין " + list.length + " קבצים…");
-  var base = slug(d.title);
+  var d = read(), list = activeSizes(), vs = variants(d);
+  var jobs = [];
+  list.forEach(function(s){ vs.forEach(function(v, i){ jobs.push({s: s, v: v, i: i}); }); });
+  busy(true); say("מכין " + jobs.length + " קבצים…");
   var seq = Promise.resolve();
-  list.forEach(function(s){
+  jobs.forEach(function(j){
+    var s = j.s;
     seq = seq.then(function(){
-      return signPNG(d, s).then(function(shot){
+      return signPNG(j.v, s).then(function(shot){
         var a = document.createElement("a");
         a.href = shot.url;
-        a.download = base + "-" + s.file + ".png";
+        a.download = slug(j.v.title) + "-" + s.file +
+                     (vs.length > 1 ? "-" + (j.i + 1) : "") + ".png";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -767,7 +877,7 @@ function doDownload(){
   });
   seq.then(function(){
     busy(false);
-    say("נשמרו " + list.length + " קבצים בתיקיית ההורדות.");
+    say("נשמרו " + jobs.length + " קבצים בתיקיית ההורדות.");
     setTimeout(function(){ say(""); }, 6000);
   }).catch(function(){
     busy(false);
@@ -791,12 +901,28 @@ el("viewer").addEventListener("click", function(e){ if(e.target === el("viewer")
 document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeViewer(); });
 el("btn-print").addEventListener("click", doPrint);
 el("btn-png").addEventListener("click", doDownload);
-el("btn-reset").addEventListener("click", function(){ write(DEFAULTS); render(); });
+el("btn-reset").addEventListener("click", function(){
+  el("items").innerHTML = "";
+  write(DEFAULTS); render();
+});
+el("btn-additem").addEventListener("click", function(){
+  if(el("items").children.length >= MAXITEMS) return;
+  el("items").appendChild(itemRow({}));
+  el("items").lastElementChild.querySelector(".i-title").focus();
+  render();
+});
+el("f-fill").addEventListener("change", render);
 window.addEventListener("resize", render);
 
 try{
   var saved = localStorage.getItem(KEY);
-  if(saved) write(Object.assign({}, DEFAULTS, JSON.parse(saved)));
+  if(saved){
+    var sv = Object.assign({}, DEFAULTS, JSON.parse(saved));
+    write(sv);
+    el("f-fill").checked = (sv.fill !== false);
+    el("items").innerHTML = "";
+    (sv.items || []).slice(0, MAXITEMS).forEach(function(r){ el("items").appendChild(itemRow(r)); });
+  }
 }catch(e){}
 render();
 window.__sgOK = true;
