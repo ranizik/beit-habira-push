@@ -197,31 +197,26 @@ button.ghost:hover{background:var(--paper)}
   padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
 .mini:hover{background:rgba(207,160,80,.14)}
 #items{display:flex;flex-direction:column;gap:10px}
-.item{display:grid;gap:8px;align-items:center;
-  grid-template-columns:1fr 1fr 38px 38px}
+.item{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .item input,.item select{min-width:0;width:100%}
-.item .item-no{grid-column:1 / -1}
-.item .i-title{grid-column:1 / -1}
-.item .i-sub{grid-column:1 / -1}
-.item .i-main{grid-column:1;grid-row:4}
-.item .i-old{grid-column:2;grid-row:4}
-.item .dup{grid-column:3;grid-row:4}
-.item .x{grid-column:4;grid-row:4}
-.item .i-unit{grid-column:1 / 3;grid-row:5}
-#items.nounit .i-unit{display:none}
-.item .dup,.item .x{width:38px;height:38px;border-radius:999px;border:1px solid #d8cfc2;
-  background:#fff;font-size:17px;line-height:1;cursor:pointer;color:inherit;padding:0}
-@media (min-width:700px){
-  .item{grid-template-columns:1.6fr 1.6fr 1fr 1fr 1.2fr 38px 38px}
-  .item .item-no{grid-column:1 / -1}
-  .item .i-title{grid-column:1;grid-row:2}
-  .item .i-sub{grid-column:2;grid-row:2}
-  .item .i-main{grid-column:3;grid-row:2}
-  .item .i-old{grid-column:4;grid-row:2}
-  .item .i-unit{grid-column:5;grid-row:2}
-  .item .dup{grid-column:6;grid-row:2}
-  .item .x{grid-column:7;grid-row:2}
-}
+.item .item-no,.item .i-title,.item .i-sub{flex:1 1 100%}
+.item .i-q1,.item .i-q2{flex:0 1 74px;text-align:center}
+.item .i-main,.item .i-old{flex:1 1 92px}
+.item .i-unit{flex:1 1 130px}
+.item .dup,.item .x{flex:0 0 38px;width:38px;height:38px;border-radius:999px;
+  border:1px solid #d8cfc2;background:#fff;font-size:17px;line-height:1;cursor:pointer;
+  color:inherit;padding:0}
+.item .more{flex:1 1 100%;margin-top:2px}
+.item .more > summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);
+  padding:6px 0;list-style:none}
+.item .more > summary::-webkit-details-marker{display:none}
+.item .more > summary::before{content:"▾ ";font-size:11px}
+.item .more[open] > summary::before{content:"▴ "}
+.more-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));
+  padding:4px 0 8px}
+.more-grid label{font-size:13px}
+.more-grid label:has(> [hidden]){display:none}
+@media (min-width:760px){ .item .i-title,.item .i-sub{flex:1 1 200px} }
 .hint{margin:8px 0 0;font-size:13px;opacity:.75}
 
 /* ---- print ---- */
@@ -247,7 +242,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 28</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 29</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -667,6 +662,20 @@ function activeSizes(){
 }
 
 var MAXITEMS = 12;
+function lab(t, inner){ return '<label>' + t + inner + '</label>'; }
+function sel(cls, val, opts){
+  return '<select class="' + cls + '">' + opts.map(function(o){
+    return '<option value="' + o[0] + '"' + (o[0] === (val || "") ? " selected" : "") +
+           '>' + o[1] + '</option>';
+  }).join("") + '</select>';
+}
+function txt(cls, val){
+  return '<input class="' + cls + '" placeholder="ריק = כמו שלט 1 · מקף = ללא" value="' +
+         esc(val || "") + '">';
+}
+var ITEMKEYS = ["title","sub","main","old","unit","q1","q2",
+                "mode","align","note","stock","foot","legal","dates","from","to"];
+
 function itemRow(v){
   v = v || {};
   var row = document.createElement("div");
@@ -684,33 +693,55 @@ function itemRow(v){
                '>' + lbl + '</option>';
       }).join("") +
     '</select>' +
+    '<input class="i-q1" placeholder="כמות" value="' + esc(v.q1 || "") + '">' +
+    '<input class="i-q2" placeholder="כמות 2" value="' + esc(v.q2 || "") + '">' +
     '<button type="button" class="dup" title="שכפל">\u29C9</button>' +
-    '<button type="button" class="x" title="הסר">\u00D7</button>';
+    '<button type="button" class="x" title="הסר">\u00D7</button>' +
+    '<details class="more"><summary>עוד הגדרות לשלט זה</summary><div class="more-grid">' +
+      lab("סוג התג", sel("i-mode", v.mode, [
+        ["", "כמו שלט 1"], ["pct", "אחוז הנחה"], ["price", "מחיר אחד"],
+        ["club", "מחיר מועדון + רגיל"], ["one", "כמות במחיר"],
+        ["multi", "1 ב- / 2 ב-"], ["notag", "ללא תג"]])) +
+      lab("יישור הטקסט", sel("i-align", v.align, [
+        ["", "כמו שלט 1"], ["start", "ימין"], ["center", "מרכז"], ["end", "שמאל"]])) +
+      lab("שורת הבהרה", txt("i-note", v.note)) +
+      lab("שורת מלאי", txt("i-stock", v.stock)) +
+      lab("שורה תחתונה", sel("i-foot", v.foot, [
+        ["", "כמו שלט 1"], ["warn", "אזהרת אלכוהול"], ["none", "ללא"]])) +
+      lab("תנאי מבצע", txt("i-legal", v.legal)) +
+      lab("תאריכי מבצע", sel("i-dates", v.dates, [
+        ["", "כמו שלט 1"], ["off", "ללא תאריכים"], ["on", "עם תאריכים"]])) +
+      lab("מתאריך", '<input class="i-from" type="date" value="' + esc(v.from || "") + '">') +
+      lab("עד תאריך", '<input class="i-to" type="date" value="' + esc(v.to || "") + '">') +
+    '</div></details>';
   row.querySelector(".x").addEventListener("click", function(){ row.remove(); render(); });
   Array.prototype.forEach.call(row.querySelectorAll("input"), function(i){
     i.addEventListener("input", redraw);
   });
-  row.querySelector(".i-unit").addEventListener("change", render);
+  Array.prototype.forEach.call(row.querySelectorAll("select"), function(x){
+    x.addEventListener("change", render);
+  });
   row.querySelector(".dup").addEventListener("click", function(){
     if(el("items").children.length >= MAXITEMS) return;
-    var copy = {title: row.querySelector(".i-title").value,
-                sub:   row.querySelector(".i-sub").value,
-                main:  row.querySelector(".i-main").value,
-                old:   row.querySelector(".i-old").value,
-                unit:  row.querySelector(".i-unit").value};
+    var copy = rowValues(row);
     row.parentNode.insertBefore(itemRow(copy), row.nextSibling);
     render();
   });
   return row;
 }
+function rowValues(r){
+  var o = {};
+  ITEMKEYS.forEach(function(k){
+    var e = r.querySelector(".i-" + k);
+    o[k] = e ? e.value : "";
+  });
+  return o;
+}
 function readItems(){
-  return Array.prototype.map.call(el("items").children, function(r){
-    return {title: r.querySelector(".i-title").value,
-            sub:   r.querySelector(".i-sub").value,
-            main:  r.querySelector(".i-main").value,
-            old:   r.querySelector(".i-old").value,
-            unit:  r.querySelector(".i-unit").value};
-  }).filter(function(r){ return r.title || r.sub || r.main || r.old; });
+  return Array.prototype.map.call(el("items").children, rowValues)
+    .filter(function(r){
+      return ITEMKEYS.some(function(k){ return r[k]; });
+    });
 }
 /* every sign that goes on the page: the form itself, or one per listed row */
 function variants(d){
@@ -721,8 +752,20 @@ function variants(d){
     if(r.sub) v.sub = r.sub;
     if(r.main){ v.main = r.main; v.p1 = r.main; }
     if(r.old){ v.old = r.old; v.p2 = r.old; }
+    if(r.q1) v.q1 = r.q1;
+    if(r.q2) v.q2 = r.q2;
     if(r.unit === "-") v.unit = "";
     else if(r.unit) v.unit = r.unit;
+    if(r.mode) v.mode = r.mode;
+    if(r.align) v.align = r.align;
+    if(r.foot) v.foot = r.foot;
+    if(r.dates) v.dates = r.dates;
+    if(r.from) v.from = r.from;
+    if(r.to) v.to = r.to;
+    ["note","stock","legal"].forEach(function(k){
+      if(r[k] === "-") v[k] = "";
+      else if(r[k]) v[k] = r[k];
+    });
     return v;
   }));
 }
@@ -751,9 +794,7 @@ function render(){
   dropShots();
   var d = read();
   el("w-from").hidden = el("w-to").hidden = (d.dates !== "on");
-  var hasUnit = (d.mode === "price" || d.mode === "club");
-  el("w-unit").hidden = !hasUnit;
-  el("items").classList.toggle("nounit", !hasUnit);
+  el("w-unit").hidden = (d.mode !== "price" && d.mode !== "club");
   el("w-old").hidden = (d.mode !== "club");
   el("w-multi").hidden = (d.mode !== "multi" && d.mode !== "one");
   el("w-offer2").hidden = (d.mode === "one");
@@ -802,6 +843,19 @@ function render(){
 
   Array.prototype.forEach.call(el("items").children, function(r, i){
     r.querySelector(".item-no").textContent = "שלט " + (i + 2);
+    var m = r.querySelector(".i-mode").value || d.mode;
+    var show = function(cls, on){ r.querySelector("." + cls).hidden = !on; };
+    show("i-main",  m !== "notag");
+    show("i-old",   m === "club" || m === "multi");
+    show("i-unit",  m === "price" || m === "club");
+    show("i-q1",    m === "one" || m === "multi");
+    show("i-q2",    m === "multi");
+    var dts = r.querySelector(".i-dates").value || d.dates;
+    show("i-from", dts === "on");
+    show("i-to",   dts === "on");
+    r.querySelector(".i-main").placeholder =
+      (m === "pct") ? "אחוז" : (m === "club" ? "מחיר מועדון" : "מחיר");
+    r.querySelector(".i-old").placeholder = (m === "multi") ? "מחיר 2" : "מחיר רגיל";
   });
   var perPage = list.length ? Math.max.apply(null, list.map(function(s){
     var g = gridOf(s, d); return g.cols * g.rows; })) : 1;
