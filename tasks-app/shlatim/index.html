@@ -201,7 +201,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 23</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 24</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -325,7 +325,6 @@ button.ghost:hover{background:var(--paper)}
       <div class="multi-head">
         <span class="sizes-lbl">כמה שלטים בדף:</span>
         <button type="button" class="mini" id="btn-additem">+ הוסף שלט</button>
-        <label class="chip"><input type="checkbox" id="f-fill" checked><span>למלא את הדף בעותקים</span></label>
       </div>
       <div id="items"></div>
       <p class="hint" id="items-hint"></p>
@@ -380,7 +379,7 @@ function read(){
           c1:el("f-c1").value, c2:el("f-c2").value,
           align:el("f-align").value, orient:el("f-orient").value,
           unit:el("f-unit").value,
-          items:readItems(), fill:el("f-fill").checked,
+          items:readItems(),
           dates:el("f-dates").value,
           from:el("f-from").value, to:el("f-to").value, legal:el("f-legal").value,
           stock:el("f-stock").value,
@@ -696,12 +695,7 @@ function render(){
 
     var g = gridOf(s, d);
     var per = g.cols * g.rows;
-    var tiles = [];
-    vs.forEach(function(v, i){ tiles.push(i); });
-    if(el("f-fill").checked && per > 1){
-      var want = Math.ceil(tiles.length / per) * per;
-      while(tiles.length < want){ tiles.push(tiles.length % vs.length); }
-    }
+    var tiles = vs.map(function(v, i){ return i; });
     for(var pg = 0; pg < tiles.length; pg += per){
       var page = tiles.slice(pg, pg + per);
       var sheet = document.createElement("div");
@@ -720,14 +714,12 @@ function render(){
   });
 
   var small = list.filter(function(s){ return gridOf(s, d).cols * gridOf(s, d).rows > 1; });
+  var cap = small.map(function(s){
+    var g = gridOf(s, d); return s.short + ": " + (g.cols * g.rows) + " בדף";
+  }).join(", ");
   el("items-hint").textContent = vs.length > 1
-    ? vs.length + " שלטים בדף (העליון + הרשימה). " + (small.length
-        ? "בגדלים הקטנים הם מסודרים כמה בדף — " + small.map(function(s){
-            var g = gridOf(s, d); return s.short + ": " + (g.cols*g.rows) + " בדף"; }).join(", ") + "."
-        : "בגדלים שבחרת נכנס שלט אחד בדף.")
-    : (small.length
-        ? "אפשר להוסיף שלטים עם מחירים שונים — הם יסודרו כמה בדף. כרגע הדף מתמלא בעותקים של אותו שלט."
-        : "אפשר להוסיף שלטים עם מחירים שונים. בגדלים שבחרת נכנס שלט אחד בדף.");
+    ? vs.length + " שלטים (השלט למעלה + הרשימה)." + (cap ? " נכנסים — " + cap + "." : " בגדלים שבחרת נכנס שלט אחד בדף.")
+    : "הוסף כאן שלטים נוספים כדי לנצל את הדף." + (cap ? " נכנסים — " + cap + "." : "");
 
   try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){}
 }
@@ -911,7 +903,6 @@ el("btn-additem").addEventListener("click", function(){
   el("items").lastElementChild.querySelector(".i-title").focus();
   render();
 });
-el("f-fill").addEventListener("change", render);
 window.addEventListener("resize", render);
 
 try{
@@ -919,7 +910,6 @@ try{
   if(saved){
     var sv = Object.assign({}, DEFAULTS, JSON.parse(saved));
     write(sv);
-    el("f-fill").checked = (sv.fill !== false);
     el("items").innerHTML = "";
     (sv.items || []).slice(0, MAXITEMS).forEach(function(r){ el("items").appendChild(itemRow(r)); });
   }
