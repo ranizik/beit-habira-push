@@ -188,7 +188,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 21</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 22</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -510,10 +510,23 @@ function overflowAt(d, size, fit){
     var e = sg.querySelector("." + c);
     if(e) inner += e.offsetHeight;
   });
-  /* the band must not spill sideways either */
+  /* the band must not spill sideways either. centred content can run off the
+     start edge without changing scrollWidth, so measure the boxes themselves. */
   var wide = false;
   Array.prototype.forEach.call(sg.querySelectorAll(".sg-band, .sg-half, .sg-main, .sg-lbl, .sg-cap, .sg-oneline"),
     function(e){ if(e.scrollWidth > e.clientWidth + 1) wide = true; });
+  var band = sg.querySelector(".sg-band");
+  if(band && !wide){
+    var br = band.getBoundingClientRect();
+    var bs = window.getComputedStyle(band);
+    var sc = band.offsetWidth ? br.width / band.offsetWidth : 1;
+    var lo = br.left + parseFloat(bs.paddingLeft) * sc - 1;
+    var hi = br.right - parseFloat(bs.paddingRight) * sc + 1;
+    Array.prototype.forEach.call(band.querySelectorAll("span, div"), function(e){
+      var r = e.getBoundingClientRect();
+      if(r.width > 0 && (r.left < lo || r.right > hi)) wide = true;
+    });
+  }
   if(wide) return size.h;
   return (inner + padV) - size.h;
 }
