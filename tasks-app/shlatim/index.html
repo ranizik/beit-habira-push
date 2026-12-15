@@ -188,7 +188,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 20</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 21</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -404,8 +404,9 @@ function bandHTML(d, k){
     return d.unit ? '<span class="sg-unit" style="font-size:'+e(sz)+'">'+esc(d.unit)+'</span>' : "";
   };
   if(d.mode === "price"){
-    return '<div class="sg-band"><span class="sg-cur" style="font-size:'+e(.36)+'">₪</span>'+
+    return '<div class="sg-band">'+
            '<span class="sg-num" style="font-size:'+e(.80)+'">'+esc(d.main)+'</span>'+
+           '<span class="sg-cur" style="font-size:'+e(.36)+'">₪</span>'+
            unit(.26)+'</div>';
   }
   if(d.mode === "one"){
@@ -423,8 +424,9 @@ function bandHTML(d, k){
       return '<div class="sg-half'+(extra||"")+'">'+
         (cap ? '<div class="sg-cap" style="font-size:'+e(.15)+'">'+esc(cap)+'</div>' : "")+
         '<div class="sg-lbl" style="font-size:'+e(.22)+'"><span class="sg-qty">'+esc(qty)+'</span> ב-</div>'+
-        '<div class="sg-main"><span class="sg-cur" style="font-size:'+e(.28)+'">₪</span>'+
-        '<span class="sg-num" style="font-size:'+e(.58)+'">'+esc(price)+'</span></div></div>';
+        '<div class="sg-main">'+
+        '<span class="sg-num" style="font-size:'+e(.58)+'">'+esc(price)+'</span>'+
+        '<span class="sg-cur" style="font-size:'+e(.28)+'">₪</span></div></div>';
     };
     return '<div class="sg-band two">'+
       half(d.c1, d.q1, d.p1, "")+
@@ -433,11 +435,13 @@ function bandHTML(d, k){
   }
   return '<div class="sg-band two">'+
     '<div class="sg-half"><div class="sg-lbl" style="font-size:'+e(.19)+'">מחיר מועדון</div>'+
-    '<div class="sg-main"><span class="sg-cur" style="font-size:'+e(.30)+'">₪</span>'+
-    '<span class="sg-num" style="font-size:'+e(.62)+'">'+esc(d.main)+'</span>'+unit(.20)+'</div></div>'+
+    '<div class="sg-main">'+
+    '<span class="sg-num" style="font-size:'+e(.62)+'">'+esc(d.main)+'</span>'+
+    '<span class="sg-cur" style="font-size:'+e(.30)+'">₪</span>'+unit(.20)+'</div></div>'+
     '<div class="sg-half sg-old"><div class="sg-lbl" style="font-size:'+e(.19)+'">מחיר רגיל</div>'+
-    '<div class="sg-main"><span class="sg-cur" style="font-size:'+e(.26)+'">₪</span>'+
-    '<span class="sg-num" style="font-size:'+e(.46)+'">'+esc(d.old)+'</span>'+unit(.18)+'</div></div></div>';
+    '<div class="sg-main">'+
+    '<span class="sg-num" style="font-size:'+e(.46)+'">'+esc(d.old)+'</span>'+
+    '<span class="sg-cur" style="font-size:'+e(.26)+'">₪</span>'+unit(.18)+'</div></div></div>';
 }
 
 
