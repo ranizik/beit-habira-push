@@ -593,7 +593,7 @@ function planTag(u){
 
 
 // ── ניהול משתמשים ──
-let uq={q:'',status:'',kind:'',sort:'last'};
+let uq={q:'',status:'',kind:'',sort:'last',guest:false};
 RENDER.users=async function(){
   $('pgs').textContent='כל מי שנרשם לתכל׳ס';
   $('pgbody').innerHTML='<div class="card"><div class="spin"></div></div>';
@@ -609,6 +609,7 @@ function userRows(){
     if(uq.status==='locked'&&!u.locked) return false;
     if(uq.status==='active'&&!(u.allowed&&!u.locked&&!u.pending)) return false;
     if(uq.status==='idle'&&!(u.last&&Date.now()-u.last>14*864e5)) return false;
+    if(uq.guest && !u.guest) return false;   // נרשם בלי Google (אין אימייל)
     if(uq.kind && (u.kind||'private')!==uq.kind) return false;
     if(uq.plan && (u.plan||'')!==uq.plan) return false;
     return true;
@@ -619,6 +620,7 @@ function userRows(){
 }
 function drawUsers(){
   const A=((D.acc||{}).users||[]);
+  const nog=A.filter(u=>u.guest).length;   // נרשמו בלי Google - החשבון שלהם קיים רק במכשיר
   const rows=userRows();
   const sel=(id,val,opts)=>'<select id="'+id+'" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-family:inherit;font-size:13px;background:#fff">'
     +opts.map(([v,t])=>'<option value="'+v+'"'+(v===val?' selected':'')+'>'+t+'</option>').join('')+'</select>';
@@ -630,11 +632,12 @@ function drawUsers(){
     +sel('u-kind',uq.kind,[['','פרטי ועסקי'],['private','פרטי'],['business','עסקי']])
     +sel('u-sort',uq.sort,[['last','לפי פעילות אחרונה'],['joined','לפי תאריך הרשמה'],['name','לפי שם'],['tasks','לפי כמות משימות']])
     +'<button class="btn g" onclick="exportUsers()">⬇ ייצוא</button>'
-    +'</div><div class="muted" style="margin-top:8px">'+nf(rows.length)+' מתוך '+nf(A.length)+' משתמשים</div></div>'
+    +'</div><div class="muted" style="margin-top:8px">'+nf(rows.length)+' מתוך '+nf(A.length)+' משתמשים'
+    +(nog?' · <b>'+nf(nog)+'</b> בלי Google <button id="u-guest" class="btn g" style="padding:3px 9px;font-size:12px;margin-inline-start:4px">'+(uq.guest?'הצג הכול':'הצג רק אותם')+'</button>':'')+'</div></div>'
     +'<div class="card" style="padding:6px 10px">'
     +(rows.length?'<table class="tb ut"><thead><tr><th>משתמש</th><th>מסלול</th><th>פעילות אחרונה</th><th>משימות</th><th>הצטרף</th><th></th></tr></thead><tbody>'
       +rows.map(u=>'<tr>'
-        +'<td><b>'+esc(u.name||'ללא שם')+'</b>'+(u.kind==='business'?' <span class="tag t-nu">עסקי</span>':'')
+        +'<td><b>'+esc(u.name||'ללא שם')+'</b>'+(u.kind==='business'?' <span class="tag t-nu">עסקי</span>':'')+(u.guest?' <span class="tag t-nu" title="נרשם בלי Google - החשבון קיים רק במכשיר שלו">בלי Google</span>':'')
           +'<div class="muted">'+esc(u.email||u.uid)+'</div></td>'
         +'<td>'+planTag(u)+(u.price?'<div class="muted">'+ils(u.price)+'/חודש</div>':'')+'</td>'
         +'<td>'+ago(u.last)+'<div class="muted">'+nf(u.opens||0)+' כניסות</div></td>'
@@ -647,6 +650,7 @@ function drawUsers(){
   const bind=(id,k,ev)=>{ const e=$(id); if(e) e[ev]=()=>{ uq[k]=e.value; drawUsers(); if(id==='u-q'){const f=$('u-q'); f.focus(); f.setSelectionRange(f.value.length,f.value.length);} }; };
   bind('u-q','q','oninput'); bind('u-status','status','onchange'); bind('u-plan','plan','onchange');
   bind('u-kind','kind','onchange'); bind('u-sort','sort','onchange');
+  const gb=$('u-guest'); if(gb) gb.onclick=()=>{ uq.guest=!uq.guest; drawUsers(); };
 }
 function exportUsers(){
   const rows=userRows();
