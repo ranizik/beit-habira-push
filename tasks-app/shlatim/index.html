@@ -156,7 +156,9 @@ button.ghost:hover{background:var(--paper)}
   padding:10px 0 8px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 .pvhint{margin:6px 0 0;text-align:center;font-size:12px;color:var(--muted)}
 .previews{display:flex;gap:14px;align-items:flex-start;justify-content:center;
-  overflow-x:auto;padding-bottom:4px}
+  justify-content:safe center;overflow-x:auto;padding-bottom:4px;
+  scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.pv{scroll-snap-align:center}
 .viewer{position:fixed;inset:0;z-index:60;background:rgba(20,17,14,.92);
   display:flex;align-items:center;justify-content:center;padding:16px}
 .viewer-stage{display:flex;align-items:center;justify-content:center}
@@ -172,8 +174,11 @@ button.ghost:hover{background:var(--paper)}
   padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
 .mini:hover{background:rgba(207,160,80,.14)}
 #items{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.item{display:flex;gap:8px;align-items:center}
-.item input{flex:1;min-width:0}
+.item{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item input{min-width:0}
+.item .i-title{flex:1 1 100%;order:-1}
+.item .i-main,.item .i-old{flex:1 1 90px}
+@media (min-width:620px){ .item .i-title{flex:2 1 180px;order:0} }
 .item .x{flex:0 0 auto;width:34px;height:34px;border-radius:999px;border:1px solid #d8cfc2;
   background:transparent;font-size:18px;line-height:1;cursor:pointer;color:inherit}
 .hint{margin:8px 0 0;font-size:13px;opacity:.75}
@@ -201,7 +206,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 25</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 26</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -683,20 +688,26 @@ function render(){
   el("sheets").innerHTML = "";
 
   var targetH = window.innerWidth < 760 ? 132 : 182;
-  var widthCap = (Math.min(window.innerWidth, 1000) - 40) / Math.max(list.length, 1) - 14;
-  list.forEach(function(s){
+  var acrossCap = Math.min(list.length * vs.length, vs.length > 1 ? 2.4 : 3);
+  var widthCap = (Math.min(window.innerWidth, 1000) - 40) / Math.max(acrossCap, 1) - 14;
+  var cards = [];
+  list.forEach(function(s){ vs.forEach(function(v, vi){ cards.push({s: s, v: v, vi: vi}); }); });
+  cards.slice(0, 24).forEach(function(c){
+    var s = c.s;
     var scale = Math.min(1, targetH / s.h, widthCap / s.w);
     var box = document.createElement("div");
     box.className = "pv";
     box.setAttribute("role", "button");
     box.tabIndex = 0;
     box.dataset.size = s.id;
-    box.innerHTML = '<b>'+(s.short || s.label)+'</b><div class="frame" style="width:'+Math.round(s.w*scale)+
+    box.dataset.idx = c.vi;
+    var name = (s.short || s.label) + (vs.length > 1 ? " · " + (c.vi + 1) : "");
+    box.innerHTML = '<b>'+esc(name)+'</b><div class="frame" style="width:'+Math.round(s.w*scale)+
       'px;height:'+Math.round(s.h*scale)+'px"><div style="transform:scale('+scale+
-      ');transform-origin:top right">'+signHTML(vs[0],s,fitFor(vs[0],s))+'</div></div>';
-    box.addEventListener("click", function(){ openViewer(s.id); });
+      ');transform-origin:top right">'+signHTML(c.v,s,fitFor(c.v,s))+'</div></div>';
+    box.addEventListener("click", function(){ openViewer(s.id, c.vi); });
     box.addEventListener("keydown", function(e){
-      if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openViewer(s.id); }
+      if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openViewer(s.id, c.vi); }
     });
     pv.appendChild(box);
 
@@ -716,15 +727,18 @@ function render(){
 }
 
 /* ---------- full-screen preview ---------- */
-function openViewer(id){
-  var s = SIZES.find(function(x){ return x.id === id; });
+function openViewer(id, idx){
+  var d = read();
+  var s = activeSizes().find(function(x){ return x.id === id; });
   if(!s) return;
+  var vs = variants(d);
+  var v = vs[idx || 0] || vs[0];
   var vw = window.innerWidth - 32, vh = window.innerHeight - 110;
   var scale = Math.min(vw / s.w, vh / s.h);
   el("viewer-stage").innerHTML = '<div style="width:'+Math.round(s.w*scale)+
     'px;height:'+Math.round(s.h*scale)+'px;overflow:hidden;border-radius:4px;'+
     'box-shadow:0 10px 40px rgba(0,0,0,.5)"><div style="transform:scale('+scale+
-    ');transform-origin:top right">'+signHTML(read(), s, fitFor(read(), s))+'</div></div>';
+    ');transform-origin:top right">'+signHTML(v, s, fitFor(v, s))+'</div></div>';
   el("viewer").hidden = false;
   el("viewer-close").focus();
 }
