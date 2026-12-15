@@ -201,7 +201,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 24</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 25</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -622,7 +622,7 @@ function itemRow(v){
     '<button type="button" class="x" title="הסר">\u00D7</button>';
   row.querySelector(".x").addEventListener("click", function(){ row.remove(); render(); });
   Array.prototype.forEach.call(row.querySelectorAll("input"), function(i){
-    i.addEventListener("input", render);
+    i.addEventListener("input", redraw);
   });
   return row;
 }
@@ -652,6 +652,12 @@ function gridOf(s, d){
           rows: Math.max(1, Math.floor((sh + g) / (s.h + g)))};
 }
 
+var redrawTimer = null;
+function redraw(){
+  if(redrawTimer) clearTimeout(redrawTimer);
+  redrawTimer = setTimeout(function(){ redrawTimer = null; render(); }, 120);
+}
+
 var shotURLs = [];
 function dropShots(){
   shotURLs.forEach(function(u){ try{ URL.revokeObjectURL(u); }catch(e){} });
@@ -659,6 +665,7 @@ function dropShots(){
 }
 
 function render(){
+  var keepY = window.pageYOffset;
   dropShots();
   var d = read();
   el("w-from").hidden = el("w-to").hidden = (d.dates !== "on");
@@ -673,7 +680,7 @@ function render(){
   var list = activeSizes();
   var vs = variants(d);
   var pv = el("previews"); pv.innerHTML = "";
-  var sh = el("sheets"); sh.innerHTML = "";
+  el("sheets").innerHTML = "";
 
   var targetH = window.innerWidth < 760 ? 132 : 182;
   var widthCap = (Math.min(window.innerWidth, 1000) - 40) / Math.max(list.length, 1) - 14;
@@ -693,24 +700,6 @@ function render(){
     });
     pv.appendChild(box);
 
-    var g = gridOf(s, d);
-    var per = g.cols * g.rows;
-    var tiles = vs.map(function(v, i){ return i; });
-    for(var pg = 0; pg < tiles.length; pg += per){
-      var page = tiles.slice(pg, pg + per);
-      var sheet = document.createElement("div");
-      sheet.className = "sheet";
-      sheet.dataset.size = s.id;
-      var cells = page.map(function(vi){
-        return '<div class="frame'+(s.cut?" cut":"")+'" data-size="'+s.id+'" data-idx="'+vi+
-               '" style="width:'+s.w+'px;height:'+s.h+'px">'+
-               signHTML(vs[vi], s, fitFor(vs[vi], s))+'</div>';
-      }).join("");
-      sheet.innerHTML = '<div class="grid" style="grid-template-columns:repeat('+
-        Math.min(g.cols, page.length)+',max-content)">'+cells+'</div>'+
-        (s.cut ? '<div class="cap">'+s.label+' — לגזור לאורך הקו המקווקו</div>' : "");
-      sh.appendChild(sheet);
-    }
   });
 
   var small = list.filter(function(s){ return gridOf(s, d).cols * gridOf(s, d).rows > 1; });
@@ -722,6 +711,8 @@ function render(){
     : "הוסף כאן שלטים נוספים כדי לנצל את הדף." + (cap ? " נכנסים — " + cap + "." : "");
 
   try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){}
+
+  if(window.pageYOffset !== keepY) window.scrollTo(0, keepY);
 }
 
 /* ---------- full-screen preview ---------- */
@@ -806,8 +797,35 @@ function setPageCSS(port){
 }
 
 
+/* the printed pages are only needed at print time, so they are built here
+   instead of on every keystroke */
+function buildSheets(d, list, vs){
+  var sh = el("sheets"); sh.innerHTML = "";
+  list.forEach(function(s){
+    var g = gridOf(s, d);
+    var per = g.cols * g.rows;
+    for(var pg = 0; pg < vs.length; pg += per){
+      var page = [];
+      for(var i = pg; i < Math.min(pg + per, vs.length); i++) page.push(i);
+      var sheet = document.createElement("div");
+      sheet.className = "sheet";
+      sheet.dataset.size = s.id;
+      var cells = page.map(function(vi){
+        return '<div class="frame'+(s.cut?" cut":"")+'" data-size="'+s.id+'" data-idx="'+vi+
+               '" style="width:'+s.w+'px;height:'+s.h+'px">'+
+               signHTML(vs[vi], s, fitFor(vs[vi], s))+'</div>';
+      }).join("");
+      sheet.innerHTML = '<div class="grid" style="grid-template-columns:repeat('+
+        Math.min(g.cols, page.length)+',max-content)">'+cells+'</div>'+
+        (s.cut ? '<div class="cap">'+s.label+' — לגזור לאורך הקו המקווקו</div>' : "");
+      sh.appendChild(sheet);
+    }
+  });
+}
+
 function doPrint(){
   var d = read(), list = activeSizes(), vs = variants(d);
+  buildSheets(d, list, vs);
   busy(true); say("מכין את הקבצים להדפסה…");
   /* one image per sign per size, rendered one at a time so phones cope */
   var jobs = [];
@@ -878,7 +896,7 @@ function doDownload(){
 }
 
 ["f-title","f-sub","f-mode","f-main","f-old","f-q1","f-p1","f-q2","f-p2","f-c1","f-c2","f-align","f-orient","f-unit","f-dates","f-from","f-to","f-legal","f-stock","f-note","f-foot"].forEach(function(id){
-  el(id).addEventListener("input", render);
+  el(id).addEventListener("input", redraw);
   el(id).addEventListener("change", render);
 });
 ["s-xs","s-sm","s-md","s-lg"].forEach(function(id){
