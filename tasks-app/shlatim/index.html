@@ -174,12 +174,24 @@ button.ghost:hover{background:var(--paper)}
   padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
 .mini:hover{background:rgba(207,160,80,.14)}
 #items{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.item{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.item input{min-width:0}
-.item .i-title{flex:1 1 100%;order:-1}
-.item .i-main,.item .i-old{flex:1 1 90px}
-@media (min-width:620px){ .item .i-title{flex:2 1 180px;order:0} }
-.item .x{flex:0 0 auto;width:34px;height:34px;border-radius:999px;border:1px solid #d8cfc2;
+.item{display:grid;gap:8px;align-items:center;
+  grid-template-columns:1fr 1fr 38px}
+.item input,.item select{min-width:0;width:100%}
+.item .i-title{grid-column:1 / -1}
+.item .i-main{grid-column:1;grid-row:2}
+.item .i-old{grid-column:2;grid-row:2}
+.item .x{grid-column:3;grid-row:2}
+.item .i-unit{grid-column:1 / 3;grid-row:3}
+#items.nounit .i-unit{display:none}
+@media (min-width:620px){
+  .item{grid-template-columns:2fr 1fr 1fr 1.3fr 38px}
+  .item .i-title{grid-column:1;grid-row:1}
+  .item .i-main{grid-column:2;grid-row:1}
+  .item .i-old{grid-column:3;grid-row:1}
+  .item .i-unit{grid-column:4;grid-row:1}
+  .item .x{grid-column:5;grid-row:1}
+}
+.item .x{width:38px;height:38px;border-radius:999px;border:1px solid #d8cfc2;
   background:transparent;font-size:18px;line-height:1;cursor:pointer;color:inherit}
 .hint{margin:8px 0 0;font-size:13px;opacity:.75}
 
@@ -206,7 +218,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 26</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 27</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -624,18 +636,27 @@ function itemRow(v){
     '<input class="i-title" placeholder="כותרת" value="' + esc(v.title || "") + '">' +
     '<input class="i-main" placeholder="מחיר" value="' + esc(v.main || "") + '">' +
     '<input class="i-old" placeholder="מחיר רגיל" value="' + esc(v.old || "") + '">' +
+    '<select class="i-unit">' +
+      ['', '-', 'לק״ג', 'ל-100 גרם', 'לליטר'].map(function(u){
+        var lbl = u === "" ? "יחידה: כמו למעלה" : (u === "-" ? "ללא יחידה" : u);
+        return '<option value="' + u + '"' + (u === (v.unit || "") ? " selected" : "") +
+               '>' + lbl + '</option>';
+      }).join("") +
+    '</select>' +
     '<button type="button" class="x" title="הסר">\u00D7</button>';
   row.querySelector(".x").addEventListener("click", function(){ row.remove(); render(); });
   Array.prototype.forEach.call(row.querySelectorAll("input"), function(i){
     i.addEventListener("input", redraw);
   });
+  row.querySelector(".i-unit").addEventListener("change", render);
   return row;
 }
 function readItems(){
   return Array.prototype.map.call(el("items").children, function(r){
     return {title: r.querySelector(".i-title").value,
             main:  r.querySelector(".i-main").value,
-            old:   r.querySelector(".i-old").value};
+            old:   r.querySelector(".i-old").value,
+            unit:  r.querySelector(".i-unit").value};
   }).filter(function(r){ return r.title || r.main || r.old; });
 }
 /* every sign that goes on the page: the form itself, or one per listed row */
@@ -646,6 +667,8 @@ function variants(d){
     if(r.title) v.title = r.title;
     if(r.main){ v.main = r.main; v.p1 = r.main; }
     if(r.old){ v.old = r.old; v.p2 = r.old; }
+    if(r.unit === "-") v.unit = "";
+    else if(r.unit) v.unit = r.unit;
     return v;
   }));
 }
@@ -674,7 +697,9 @@ function render(){
   dropShots();
   var d = read();
   el("w-from").hidden = el("w-to").hidden = (d.dates !== "on");
-  el("w-unit").hidden = (d.mode !== "price" && d.mode !== "club");
+  var hasUnit = (d.mode === "price" || d.mode === "club");
+  el("w-unit").hidden = !hasUnit;
+  el("items").classList.toggle("nounit", !hasUnit);
   el("w-old").hidden = (d.mode !== "club");
   el("w-multi").hidden = (d.mode !== "multi" && d.mode !== "one");
   el("w-offer2").hidden = (d.mode === "one");
