@@ -2868,7 +2868,7 @@ function showQr(){
 function startTasks(u){
   if(tasksStarted) return;
   if(u.uid==='staff-tasks' || /^ranizik@gmail\.com$/i.test(u.email||'')) markAdminDevice();
-  curUser=u; registerPush(true); setTimeout(showMovedBanner,1500); setTimeout(maybeGuestNudge,4000); checkConsent(); watchLists(); gcalServerStatus(); statsPing(); checkAccess(); maybeFirstHelp(); setTimeout(syncLangFromServer,2500); loadOrg().then(handleOrgJoinLink); setTimeout(notifNudge,3000); setTimeout(()=>{try{supCheck();}catch(e){}},2000);
+  curUser=u; registerPush(true); setTimeout(showMovedBanner,1500); checkConsent(); watchLists(); gcalServerStatus(); statsPing(); checkAccess(); maybeFirstHelp(); setTimeout(syncLangFromServer,2500); loadOrg().then(handleOrgJoinLink); setTimeout(notifNudge,3000); setTimeout(()=>{try{supCheck();}catch(e){}},2000);
   const ob=document.getElementById('org-btn'); if(ob) ob.style.display='';
   // קישור לפאנל הניהול (/admin). זו הסתרה בלבד - ההגנה האמיתית היא בשרת,
   // שלא מחזיר שום נתון ניהול בלי אימות טוקן גוגל והרשאת gadmin.
@@ -3022,8 +3022,13 @@ async function guestStart(){
 }
 const isGuest=()=>!!(curUser && !curUser.email && curUser.uid!=='staff-tasks');
 // אורח: תזכורת עדינה (לא יותר מפעם בשלושה ימים) לחבר Google כדי לא לאבד את המשימות
+// עד היום זה קפץ 4 שניות אחרי הכניסה - בדיוק כשמשתמש חדש הקליט את המשימה
+// הראשונה שלו, ולפני שהספיק להבין מה האפליקציה עושה. עכשיו רק אחרי שהוא
+// כבר השתמש בה. את החיבור אפשר תמיד לעשות מהתפריט (☰ ← חבר חשבון לגיבוי).
+const GUEST_NUDGE_MIN=3;   // כמה משימות לפני שמציעים
 function maybeGuestNudge(){
   if(!isGuest() || document.getElementById('guest-nudge')) return;
+  if(Object.keys(tasks||{}).length<GUEST_NUDGE_MIN) return;
   let t=0; try{ t=+localStorage.getItem('tk_guest_nudge')||0; }catch(e){}
   if(Date.now()-t<3*864e5) return;
   const b=document.createElement('div'); b.id='guest-nudge';
@@ -3250,17 +3255,46 @@ function addTask(auto){
   document.getElementById('parsed-hint').style.display='none';
   document.getElementById('mic-status').textContent=auto===true?'נוסף: '+name+' — לחץ שוב למשימה נוספת':'"לקנות ביצים מחר ב-10 לבית" – והמשימה נרשמת לבד';
   if(auto!==true) document.getElementById('f-name').focus();
-  if (task.date && auto===true && !isGcalConnected()) {
-    showToast('המשימה נוספה ✓ — לחץ 📅 כדי להכניס אותה ליומן');
-  } else if (task.date) {
+  savedCard(task, id, tl);
+  if (task.date && !(auto===true && !isGcalConnected())) {
     ensureGcalToken(async () => {
       const added = await addToGcal(task);
-      showToast(added === true ? 'נוסף כמשימה ביומן גוגל! ✓' : 'המשימה נוספה, אבל לא ליומן: ' + added);
+      if (added !== true) showToast('המשימה נוספה, אבל לא ליומן: ' + added);
     });
-  } else {
-    showToast('משימה נוספה!');
   }
   scheduleLocal(task);
+}
+// "אמרת - זה נרשם" מחייב להראות *מה* נרשם. טוסט של "משימה נוספה!" לא אומר
+// אם הבנו את הזמן, ומשימה בלי זמן נשמרה בשקט ולא הזכירה כלום לאף אחד.
+function savedCard(task, id, listId){
+  document.getElementById('saved-card')?.remove();
+  const D=(s)=>{ const p=String(s||'').split('-'); return p.length===3?(+p[2])+'.'+(+p[1]):''; };
+  const today=(()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })();
+  const tmr=(()=>{ const d=new Date(); d.setDate(d.getDate()+1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })();
+  const dayName = task.date===today?tr('היום') : task.date===tmr?tr('מחר') : D(task.date);
+  const when = task.date ? (dayName + (task.time?' · '+task.time:'')) : '';
+  const bits=[];
+  if(when) bits.push('<b>'+escA(when)+'</b>');
+  if(task.cat) bits.push(escA(tr(task.cat)));
+  if(task.pri==='high') bits.push('🔴 '+tr('דחוף'));
+  const noTime = !task.date || !task.time;
+  const b=document.createElement('div'); b.id='saved-card';
+  b.style.cssText='position:fixed;left:10px;right:10px;bottom:12px;max-width:460px;margin:0 auto;background:#fff;border:2px solid '+(noTime?'#F59E0B':'#16A34A')+';border-radius:16px;padding:12px 14px;z-index:9000;box-shadow:0 8px 28px rgba(0,0,0,.2);direction:var(--dir,rtl);font-size:14px;line-height:1.5';
+  b.innerHTML='<div style="font-weight:800;color:'+(noTime?'#92400E':'#15803D')+'">'+(noTime?'✓ '+tr('נרשם')+' · '+tr('בלי תזכורת'):'✓ '+tr('נרשם'))+'</div>'
+    +'<div style="margin:3px 0 2px">'+escA(task.name||'')+'</div>'
+    +(bits.length?'<div style="color:#5B5B76;font-size:13px">'+bits.join(' · ')+'</div>':'')
+    +(noTime?'<div style="color:#92400E;font-size:12.5px;margin-top:3px">'+(task.date?tr('אין שעה - לא תישלח התראה'):tr('אין תאריך - לא תישלח התראה'))+'</div>':'')
+    +'<div style="display:flex;gap:8px;margin-top:10px">'
+    +'<button id="sc-fix" style="height:38px;padding:0 14px;border-radius:12px;border:0;background:#1E1B4B;color:#fff;font-family:inherit;font-weight:600;cursor:pointer">'+(noTime?tr('הוסף זמן'):tr('תקן'))+'</button>'
+    +'<button id="sc-ok" style="height:38px;padding:0 14px;border-radius:12px;border:1.5px solid #E2E1F0;background:#fff;color:#1E1B4B;font-family:inherit;cursor:pointer">'+tr('סגור')+'</button></div>';
+  document.body.appendChild(b);
+  const close=()=>b.remove();
+  document.getElementById('sc-ok').onclick=close;
+  // בתצוגת "כל המשימות" המזהה כולל את הרשימה, אחרת הוא חשוף
+  const rid = allView ? (listId||'me')+'~'+id : id;
+  document.getElementById('sc-fix').onclick=()=>{ close(); try{ rowClick(rid); }catch(e){ try{ rowClick(id); }catch(e2){} } };
+  // משימה בלי זמן נשארת מול העיניים; אחת עם זמן נסגרת לבד
+  if(!noTime) setTimeout(()=>{ if(document.getElementById('saved-card')===b) close(); }, 7000);
 }
 
 function toggle(id){const t0=tasks[id];if(t0){
@@ -3542,6 +3576,7 @@ function calHtml(list, card, c){
 }
 function render(){
   renderCats(); renderBulk();
+  if(isGuest()) setTimeout(maybeGuestNudge,1200);   // רק כשכבר יש משימות על המסך
   const q=((document.getElementById('f-search')||{}).value||'').trim().toLowerCase();
   const due=t=>t.date?new Date(t.date+'T'+(t.time||'23:59')).getTime():Infinity;
   const nowMs=Date.now();
@@ -3679,7 +3714,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-19a';
+const APP_VERSION='2026-12-19b';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());

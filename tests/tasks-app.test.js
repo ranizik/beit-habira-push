@@ -701,3 +701,20 @@ test('אפליקציה: "בערב", "בבוקר", "בעוד שעה" נותנים
   assert.match(out, /✅ \[he\] בעוד שעה/, 'זמן יחסי');
   assert.match(out, /✅ \[ru\] купить яйца завтра в 10 домой/, 'домой נכנס לקטגוריה ולא נשאר בכותרת');
 });
+
+// "משימה נוספה!" לא אמר מה נרשם, ומשימה בלי זמן נשמרה בלי שאיש ידע
+// שלא תהיה עליה תזכורת. הבדיקה מריצה את הכרטיס האמיתי בדפדפן ברוחב טלפון.
+test('אפליקציה: כרטיס "נרשם" אומר מה נשמר ומתריע כשאין תזכורת', { timeout: 120000 }, () => {
+  const out = execFileSync('node', [path.join(APP, '..', 'tools', 'saved-card-probe.js')], { encoding: 'utf8' });
+  const m = out.match(/(\d+)\/(\d+) עוברים/);
+  assert.ok(m, 'הבדיקה רצה');
+  assert.equal(m[1], m[2], 'כל המצבים נכונים:\n' + out);
+});
+
+// ההצעה לחבר Google קפצה לאורח 4 שניות אחרי הכניסה - בדיוק על המשימה הראשונה
+test('אפליקציה: הצעת Google לאורח לא קופצת על המשימה הראשונה', () => {
+  assert.ok(!/setTimeout\(maybeGuestNudge,\s*4000\)/.test(html), 'לא רצה על טיימר מהכניסה');
+  assert.match(html, /if\(Object\.keys\(tasks\|\|\{\}\)\.length<GUEST_NUDGE_MIN\) return;/, 'אלא רק אחרי כמה משימות');
+  assert.match(html, /const GUEST_NUDGE_MIN=3;/, 'הסף מוגדר במפורש');
+  assert.match(html, /onclick="showGuestLink\(\)"/, 'והחיבור זמין תמיד מהתפריט');
+});
