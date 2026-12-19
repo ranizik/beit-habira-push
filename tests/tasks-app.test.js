@@ -718,3 +718,21 @@ test('אפליקציה: הצעת Google לאורח לא קופצת על המשי
   assert.match(html, /const GUEST_NUDGE_MIN=3;/, 'הסף מוגדר במפורש');
   assert.match(html, /onclick="showGuestLink\(\)"/, 'והחיבור זמין תמיד מהתפריט');
 });
+
+// null<=3 הוא true ב-JS, אז במצב חינם (daysLeft=null) כולם ראו
+// "⏳ הניסיון נגמר מחר" בלי שום ניסיון שנגמר
+test('אפליקציה: אין אזהרת "הניסיון נגמר" כשאין ספירה בכלל', () => {
+  assert.match(html, /typeof A\.daysLeft==='number'&&A\.daysLeft<=3/, 'דורשים מספר אמיתי, לא null');
+  const line = html.slice(html.indexOf('const A=accessInfo'), html.indexOf('const A=accessInfo') + 500);
+  assert.ok(!/A&&A\.allowed&&A\.until!=null&&A\.daysLeft<=3/.test(line), 'הבדיקה הישנה הוסרה');
+});
+
+// יצירת משימה פתחה חלון הרשאות של Google לאורח כבר על המשימה הראשונה
+test('אפליקציה: הוספת משימה לא פותחת חלון Google', () => {
+  const add = html.slice(html.indexOf('savedCard(task, id, tl);'), html.indexOf('savedCard(task, id, tl);') + 600);
+  assert.match(add, /if \(task\.date && isGcalConnected\(\)\) \{/, 'מסנכרנים רק למי שכבר מחובר');
+  assert.ok(!/!\(auto===true && !isGcalConnected\(\)\)/.test(add), 'התנאי הישן הוסר');
+  // ensureGcalToken פותח הרשאה כשאין חיבור - מותר רק מלחיצה של המשתמש
+  const autoCalls = [...html.matchAll(/ensureGcalToken\(/g)].length;
+  assert.equal(autoCalls, 3, 'הגדרה + כפתור 📅 + הקריאה המוגנת בהוספה');
+});

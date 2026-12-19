@@ -3256,7 +3256,10 @@ function addTask(auto){
   document.getElementById('mic-status').textContent=auto===true?'נוסף: '+name+' — לחץ שוב למשימה נוספת':'"לקנות ביצים מחר ב-10 לבית" – והמשימה נרשמת לבד';
   if(auto!==true) document.getElementById('f-name').focus();
   savedCard(task, id, tl);
-  if (task.date && !(auto===true && !isGcalConnected())) {
+  // יצירת משימה לעולם לא פותחת חלון Google. ensureGcalToken פותח הרשאה
+  // כשאין חיבור, וזה קפץ לאורח על המשימה הראשונה. מסנכרנים רק למי שכבר
+  // חיבר יומן ביוזמתו (📅).
+  if (task.date && isGcalConnected()) {
     ensureGcalToken(async () => {
       const added = await addToGcal(task);
       if (added !== true) showToast('המשימה נוספה, אבל לא ליומן: ' + added);
@@ -3628,7 +3631,9 @@ function render(){
     const h=new Date().getHours(), hi=h<5?'לילה טוב':h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב';
     const nm=curUser?(curUser.uid==='staff-tasks'?'רני':String(curUser.displayName||'').split(' ')[0]):'';
     const all=Object.values(tasks).filter(t=>t&&!t.done), nT=all.filter(t=>t.date===today&&!isLate(t)).length, nL=all.filter(isLate).length;
-    const A=accessInfo, trialNote=(A&&A.allowed&&A.until!=null&&A.daysLeft<=3)?'<div style="margin-top:8px;display:inline-block;background:rgba(255,90,95,.18);color:#FFD7D8;border-radius:10px;padding:5px 10px;font-size:13px">⏳ '+(A.plan==='paid'?'המנוי נגמר':'הניסיון נגמר')+(A.daysLeft<=1?' מחר':' בעוד '+A.daysLeft+' ימים')+'</div>':'';
+    // daysLeft הוא null כשאין ספירה (מצב חינם). null<=3 הוא true ב-JS, ולכן
+    // כולם ראו "⏳ הניסיון נגמר מחר" בלי שום ניסיון שנגמר. חייבים מספר אמיתי.
+    const A=accessInfo, trialNote=(A&&A.allowed&&A.until!=null&&typeof A.daysLeft==='number'&&A.daysLeft<=3)?'<div style="margin-top:8px;display:inline-block;background:rgba(255,90,95,.18);color:#FFD7D8;border-radius:10px;padding:5px 10px;font-size:13px">⏳ '+(A.plan==='paid'?'המנוי נגמר':'הניסיון נגמר')+(A.daysLeft<=1?' מחר':' בעוד '+A.daysLeft+' ימים')+'</div>':'';
     g.innerHTML='<b>'+hi+(nm?', '+esc(nm):'')+'</b><span>'+(nT?nT+' משימות להיום':'אין משימות להיום')+(nL?' · '+nL+' באיחור':'')+'</span>'+trialNote
       +(isGuest()?'<div><button onclick="showGuestLink()" style="margin-top:8px;background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:5px 10px;font-size:13px;font-family:inherit;cursor:pointer">👤 בלי Google · חבר חשבון לגיבוי</button></div>':'');
   }
@@ -3714,7 +3719,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-19b';
+const APP_VERSION='2026-12-19c';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
