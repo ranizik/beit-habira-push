@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const APP = path.join(__dirname, '..', 'tasks-app');
 const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
@@ -684,4 +685,19 @@ test('אפליקציה: תצוגת לוח לא מעלימה משימות מחו�
   assert.match(f, /calView==='month'\s*\?\s*\(d\)=>d\.slice\(0,7\)===calCursor/, 'טווח החודש');
   assert.match(f, /return \(d\)=>d>=a&&d<=z;/, 'וטווח השבוע');
   assert.match(f, /const shown=new Set\(late\.concat\(nod\)\.map\(t=>t\.id\)\);/, 'ואין כפילות בין הקטעים');
+});
+
+// זמנים מעורפלים בשש השפות. הבדיקה מריצה את המפענח האמיתי מ-index.html
+// בדפדפן עם שעון קבוע (tools/parse-probe.js) - לא בודקת טקסט בקוד.
+test('אפליקציה: "בערב", "בבוקר", "בעוד שעה" נותנים תאריך ושעה בכל השפות', { timeout: 120000 }, () => {
+  const out = execFileSync('node', [path.join(APP, '..', 'tools', 'parse-probe.js')], { encoding: 'utf8' });
+  const m = out.match(/(\d+)\/(\d+) עוברים/);
+  assert.ok(m, 'הבדיקה רצה והדפיסה סיכום');
+  assert.equal(m[1], m[2], 'כל משפטי הבדיקה עוברים:\n' + out);
+  // המשפט שהסרטון מבטיח
+  assert.match(out, /✅ \[he\] היום בשש בערב/, '"היום בשש בערב" = היום 18:00');
+  assert.match(out, /✅ \[he\] מחר בערב/, 'ערב בלי שעה = 19:00');
+  assert.match(out, /✅ \[he\] מחר בבוקר/, 'בוקר בלי שעה = 08:00');
+  assert.match(out, /✅ \[he\] בעוד שעה/, 'זמן יחסי');
+  assert.match(out, /✅ \[ru\] купить яйца завтра в 10 домой/, 'домой נכנס לקטגוריה ולא נשאר בכותרת');
 });

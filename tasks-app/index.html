@@ -874,6 +874,10 @@ async function notifSettings(){
 }
 
 // ── Hebrew parser ──
+// ברירות מחדל לחלקי היום, כשנאמר "בערב" בלי שעה. אותם ערכים משמשים את כל
+// שש השפות, כדי ש"tomorrow evening" ו"מחר בערב" ייתנו בדיוק את אותו הדבר.
+const DAY_PART={'בוקר':'08:00','צהריים':'12:00','אחה"צ':'16:00','אחהצ':'16:00','אחרי הצהריים':'16:00','ערב':'19:00','לילה':'21:00'};
+const DAY_PART_H=8, DAY_PART_E=19;
 const HEB_NUMS = {'אחת עשרה':11,'אחד עשרה':11,'שתים עשרה':12,'שתיים עשרה':12,'אחת':1,'אחד':1,'שתיים':2,'שתים':2,'שלוש':3,'ארבע':4,'חמש':5,'שש':6,'שבע':7,'שמונה':8,'תשע':9,'עשר':10};
 // ימים בחודש במילים (1-31): "בעשרים בנובמבר", "מחמישה עשר לדצמבר", "בשלושים ואחד בדצמבר"
 const DAY_WORDS = (function(){
@@ -1051,6 +1055,17 @@ function parseHebrewDateTime(text, noRange) {
       date = u==='יומיים'?addDays(2) : u==='שבועיים'?addDays(14) : u==='חודשיים'?addMonths(2)
            : /^(יום|ימים)$/.test(u)?addDays(n) : /^(שבוע|שבועות)$/.test(u)?addDays(7*n) : addMonths(n);
       text=text.replace(m[0],m[1]);
+    } else if((m=text.match(/(^|\s)בעוד\s+(?:(\d{1,3}|רבע|חצי|אחד|אחת|שניים|שתיים|שני|שתי|שלושה|שלוש|ארבעה|ארבע|חמישה|חמש|שישה|שש|שבעה|שבע|שמונה|תשעה|תשע|עשרה|עשר)\s+)?(שעה|שעתיים|שעות|דקה|דקותיים|דקות|רגע)(?=\s|$|[,.])/))){
+      // "בעוד שעה" / "בעוד 20 דקות" - זמן יחסי לעכשיו. חייב לרוץ אחרי
+      // "בעוד X ימים": שם היחידות שונות, אז אין התנגשות.
+      const w=m[2], u=m[3];
+      const n = !w ? 1 : (/^\d+$/.test(w) ? +w : (w==='רבע'?0.25 : w==='חצי'?0.5 : (NUM[w]||1)));
+      const mins = u==='שעתיים' ? 120 : u==='דקותיים' ? 2 : u==='רגע' ? 5
+                 : /^(שעה|שעות)$/.test(u) ? Math.round(n*60) : Math.round(n);
+      const t=new Date(now.getTime()+mins*60000);
+      date=new Date(t.getFullYear(),t.getMonth(),t.getDate());
+      time=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+      text=text.replace(m[0],m[1]);
     } else if((m=text.match(/(^|\s)(?:ב)?שבוע\s+הבא(?=\s|$|[,.])/))){ date=addDays(7); text=text.replace(m[0],m[1]); }
     else if((m=text.match(/(^|\s)(?:ב)?חודש\s+הבא(?=\s|$|[,.])/))){ date=addMonths(1); text=text.replace(m[0],m[1]); }
     else if((m=text.match(/(^|\s)(?:ב?יום\s+)?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)\s+הבא(?=\s|$|[,.])/))){
@@ -1070,6 +1085,26 @@ function parseHebrewDateTime(text, noRange) {
     // בלי "בבוקר": 1-6 נחשב אחה"צ (שעות עבודה בחנות)
     if(!p&&h>=1&&h<=6) h+=12;
     if(h>=0&&h<=23) time=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+  }
+
+  // חלק מהיום בלי שעה: "מחר בערב", "בבוקר". עד היום זה נבלע והמשימה נשמרה
+  // בלי תזכורת בכלל - המשתמש אמר מתי והאפליקציה התעלמה.
+  if(!time){
+    const dm=text.match(/(^|\s)(בבוקר|בוקר|בצהריים|צהריים|אחה"צ|אחהצ|אחרי\s+הצהריים|בערב|ערב|בלילה|לילה)(?=\s|$|[,.])/);
+    if(dm){
+      const k=dm[2].replace(/^ב/,'').replace(/\s+/g,' ');
+      time = DAY_PART[k] || DAY_PART[dm[2]] || null;
+      if(time){
+        text=text.replace(dm[0],dm[1]);
+        // "בערב" בלי יום: היום, ואם השעה כבר עברה - מחר. בלי זה תזכורת
+        // שנקבעה ב-21:00 ל"בערב" הייתה נולדת כבר באיחור.
+        if(!date){
+          const [hh,mm2]=time.split(':').map(Number);
+          const d0=new Date(now.getFullYear(),now.getMonth(),now.getDate(),hh,mm2);
+          date=new Date(now.getFullYear(),now.getMonth(),now.getDate()+(d0<=now?1:0));
+        }
+      }
+    }
   }
 
   let clean = text;
@@ -1140,6 +1175,9 @@ const PARSE_LANG={
     pri:[[/(^|\s)(?:не\s+срочно|не\s+горит|низкий\s+приоритет)(?=\s|$|[,.!])/,'low'],[/(^|\s)(?:средний\s+приоритет)(?=\s|$|[,.!])/,'med'],[/(^|\s)(?:очень\s+срочно|срочно|срочная|срочный|важно|высокий\s+приоритет)(?=\s|$|[,.!])/,'high']],
     who:/(^|\s)(?:ответственный|ответственная|поручить|назначить)\s+(\S+(?:\s+\S+)?)/,
     catPre:['для','на','в','категория'],
+    // "домой" / "на работу" נאמרים בלי מילת יחס לפני שם הקטגוריה, אז
+    // הכלל הרגיל (מילת יחס + שם) מפספס אותם והמילה נשארת בכותרת
+    catBare:[['בית',/(^|\s)домой(?=\s|$|[,.!])/],['עבודה',/(^|\s)на\s+работу(?=\s|$|[,.!])/]],
   },
   fr:{
     today:/(^|\s)(?:aujourd'hui|aujourd’hui|ce\s+soir)(?=\s|$|[,.])/, tomorrow:/(^|\s)demain(?=\s|$|[,.])/, after:/(^|\s)après-demain|apres-demain|après\s+demain(?=\s|$|[,.])/,
@@ -1150,7 +1188,7 @@ const PARSE_LANG={
     inDays:/(^|\s)dans\s+(\d+|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s+(jour|jours|semaine|semaines|mois)(?=\s|$|[,.])/, nextWeek:/la\s+semaine\s+prochaine/, nextMonth:/le\s+mois\s+prochain/,
     nums:{un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10},
     atPre:'(?:à|a|vers)', hourWords:'une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze',
-    am:/(^|\s)(?:du\s+matin|le\s+matin|ce\s+matin)(?=\s|$|[,.])/, pm:/(^|\s)(?:de\s+l'après-midi|de\s+l’après-midi|du\s+soir|le\s+soir|ce\s+soir|cet\s+après-midi)(?=\s|$|[,.])/,
+    am:/(^|\s)(?:du\s+matin|le\s+matin|ce\s+matin|matin)(?=\s|$|[,.])/, pm:/(^|\s)(?:de\s+l'après-midi|de\s+l’après-midi|du\s+soir|le\s+soir|ce\s+soir|cet\s+après-midi|après-midi|apres-midi|soir|dans\s+la\s+nuit|la\s+nuit)(?=\s|$|[,.])/,
     noon:/(^|\s)(?:à\s+)?midi(?=\s|$|[,.])/, half:null, quarterPast:null, quarterTo:null,
     halfSuffix:/\s+et\s+demie?(?=\s|$|[,.])/, quarterSuffix:/\s+et\s+quart(?=\s|$|[,.])/, hourSuffix:/\s*(?:h|heures?)(?=\s|$|[,.]|\d)/,
     rep:[[/(^|\s)(?:tous\s+les\s+jours|chaque\s+jour|quotidiennement)(?=\s|$|[,.])/,'daily'],[/(^|\s)(?:toutes\s+les\s+semaines|chaque\s+semaine)(?=\s|$|[,.])/,'weekly'],[/(^|\s)(?:tous\s+les\s+mois|chaque\s+mois)(?=\s|$|[,.])/,'monthly']],
@@ -1196,8 +1234,19 @@ function parseIntl(text, lang){
   // בוקר/ערב/צהריים – לפני התאריך ("de la mañana" אינו "מחר")
   let isAm=false, isPm=false;
   if((m=s.match(L.noon))){ time='12:00'; cut(m); }
-  if((m=s.match(L.am))){ isAm=true; cut(m); }
-  if((m=s.match(L.pm))){ isPm=true; if(/tonight|ce\s+soir|esta\s+noche|بالليل|الليلة/.test(m[0])) date=new Date(today); cut(m); }
+  let partTxt='';
+  if((m=s.match(L.am))){ isAm=true; partTxt=m[0]; cut(m); }
+  if((m=s.match(L.pm))){ isPm=true; partTxt=m[0]; if(/tonight|ce\s+soir|esta\s+noche|بالليل|الليلة/.test(m[0])) date=new Date(today); cut(m); }
+  // "in an hour" / "через 20 минут" / "dans 20 minutes"
+  if(!time&&(m=s.match(/(^|\s)(?:in|dans|en|dentro\s+de|через|بعد)\s+(\d{1,3}|an|a|une|un|una|uno|час|ساعة|saa)?\s*(hours?|heures?|horas?|hora|minutes?|minuts?|mins?|minutos?|minuto|часа?|часов|минут[уы]?|минуты|دقيقة|دقائق|ساعة|ساعات)(?=\s|$|[,.!])/))){
+    const w=m[2]||'', u=m[3];
+    const n = /^\d+$/.test(w) ? +w : 1;
+    const isH=/hour|heure|hora|час|ساع/.test(u);
+    const d=new Date(now.getTime()+(isH?n*60:n)*60000);
+    date=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+    time=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    cut(m);
+  }
   // תאריך
   if(date){}
   else if((m=s.match(L.after))){ date=addDays(2); cut(m); }
@@ -1248,6 +1297,20 @@ function parseIntl(text, lang){
       }
     }
   }
+  // "tomorrow evening" בלי שעה: עד היום מילת חלק-היום נמחקה ולא נשאר כלום.
+  // אותן ברירות מחדל כמו בעברית, כדי ששש השפות יתנהגו זהה.
+  if(!time&&partTxt){
+    time = /morning|mañana|manana|matin|утр|صباح/.test(partTxt) ? DAY_PART['בוקר']
+         : /afternoon|tarde|après-midi|apres-midi|après\s+midi|дня|днём|днем|بعد\s*الظهر/.test(partTxt) ? DAY_PART['אחה"צ']
+         : /night|nuit|ноч|ليل/.test(partTxt) ? DAY_PART['לילה']
+         : DAY_PART['ערב'];
+  }
+  // חלק-יום בלי יום: היום, ואם השעה עברה - מחר
+  if(time&&!date&&partTxt){
+    const [hh2,mm2]=time.split(':').map(Number);
+    const d0=new Date(now.getFullYear(),now.getMonth(),now.getDate(),hh2,mm2);
+    date=new Date(now.getFullYear(),now.getMonth(),now.getDate()+(d0<=now?1:0));
+  }
   const cleanText=t.replace(/\s+/g,' ').replace(/\s+([,.!?])/g,'$1').replace(/^[\s,.\-–]+|[\s,\-–]+$/g,'').trim();
   return {date,time,rep,cleanText};
 }
@@ -1261,6 +1324,12 @@ function intlPri(name, lang){
 function intlCat(name, lang, cats){
   const L=PARSE_LANG[lang]; if(!L) return {name,cat:''};
   const s=lang==='ar'?name:name.toLowerCase();
+  // צורות שלא דורשות מילת יחס ("домой"), לפני הכלל הרגיל
+  for(const [c,re] of (L.catBare||[])){
+    if(!cats.includes(c)) continue;
+    const m=s.match(re);
+    if(m){ const rest=(name.slice(0,m.index)+(m[1]||'')+name.slice(m.index+m[0].length)).replace(/\s+/g,' ').trim(); if(rest) return {name:rest,cat:c}; }
+  }
   const opts=cats.map(c=>[c,(typeof tr==='function'?tr(c):c)]).flatMap(([c,d])=>[[c,d],[c,c]]).filter(x=>x[1]).sort((a,b)=>b[1].length-a[1].length);
   for(const [c,d] of opts){
     let dd=P_ESC(lang==='ar'?d:d.toLowerCase());
@@ -3610,7 +3679,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-14c';
+const APP_VERSION='2026-12-19a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
