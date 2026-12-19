@@ -1,6 +1,8 @@
 // מריץ את מנוע הפירוש האמיתי מתוך index.html, עם שעון קבוע, ומדפיס מה כל
 // משפט בדיקה נותן בפועל. רץ ב-Node נטו (בלי דפדפן) כדי שגם ה-CI יריץ אותו.
 // שימוש:  node tools/parse-probe.js  [--json]
+// אזור זמן קבוע: בלי זה הבדיקה נותנת תוצאה אחרת על שרת ה-CI (UTC)
+process.env.TZ = 'Asia/Jerusalem';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

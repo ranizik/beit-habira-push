@@ -1,5 +1,7 @@
 // מריץ את savedCard האמיתי מ-index.html ב-Node (בלי דפדפן), ובודק מה הכרטיס
 // *אומר* בכל מצב - ובעיקר שמשימה בלי זמן מסומנת ולא נשמרת בשקט.
+// אזור זמן קבוע: בלי זה הבדיקה נותנת תוצאה אחרת על שרת ה-CI (UTC)
+process.env.TZ = 'Asia/Jerusalem';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
