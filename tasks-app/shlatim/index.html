@@ -246,7 +246,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 31</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 32</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -470,10 +470,19 @@ function datesLine(d){
 
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
+/* no band when there is no tag, or when the numbers it needs are empty */
+function bandless(d){
+  if(d.mode === "notag") return true;
+  var has = function(x){ return String(x == null ? "" : x).trim() !== ""; };
+  if(d.mode === "one")   return !has(d.p1);
+  if(d.mode === "multi") return !has(d.p1) && !has(d.p2);
+  return !has(d.main);
+}
+
 function bandHTML(d, k){
   k = k || 1;
   var e = function(v){ return (v * k).toFixed(3) + "em"; };
-  if(d.mode === "notag") return "";
+  if(bandless(d)) return "";
   if(d.mode === "pct"){
     return '<div class="sg-band"><span class="sg-num" style="font-size:'+e(.80)+'">'+esc(d.main)+
            '%</span><span class="sg-word" style="font-size:'+e(.52)+'">הנחה</span></div>';
@@ -548,14 +557,15 @@ function signHTML(d, size, fit){
     '</div></div>';
   var avail = size.w - 2*(0.48*size.fs);
   var k = fit.k || 1;
-  var tCap = (d.mode === "notag" ? 1.16 : 0.62) * size.fs;
+  var noBand = bandless(d);
+  var tCap = (noBand ? 1.16 : 0.62) * size.fs;
   var tFs = fit.t || fitSize(d.title, "900", "'Frank Ruhl Libre', Georgia, serif", tCap, avail);
   var sFs = Math.max(0.20*size.fs, Math.min(tFs * 0.40,
               fitSize(d.sub, "700", "'Assistant', sans-serif", 0.42*size.fs, avail)));
   return '<div dir="rtl" class="sign'+(size.card?" card":"")+(size.h>size.w?" tall":"")+
     '" style="width:'+size.w+'px;height:'+size.h+
     'px;font-size:'+size.fs+'px">'+
-    '<div class="'+(d.mode === "notag" ? "sg-grow" : "sg-lead")+'"></div>'+
+    '<div class="'+(noBand ? "sg-grow" : "sg-lead")+'"></div>'+
     '<div class="sg-head" style="text-align:'+(d.align || "start")+'">'+
     '<div class="sg-title" style="font-size:'+tFs+'px">'+esc(d.title)+'</div>'+
     (d.sub ? '<div class="sg-sub" style="font-size:'+sFs+'px">'+esc(d.sub)+'</div>' : "")+
@@ -614,7 +624,7 @@ function overflowAt(d, size, fit){
 /* notag: the headline absorbs the space. every other mode: the PRICE grows. */
 function fitTitle(d, size){
   var target = -Math.max(8, 0.045 * size.h);
-  if(d.mode === "notag"){
+  if(bandless(d)){
     var th = 1.16 * size.fs, tl = 0.20 * size.fs;
     if(overflowAt(d, size, {t: th}) <= target) return {t: th, k: 1};
     for(var j = 0; j < 7; j++){
@@ -777,8 +787,8 @@ function variants(d){
     var v = {}; for(var k in d) v[k] = d[k];
     if(r.title) v.title = r.title;
     if(r.sub) v.sub = r.sub;
-    if(r.main){ v.main = r.main; v.p1 = r.main; }
-    if(r.old){ v.old = r.old; v.p2 = r.old; }
+    v.main = r.main; v.p1 = r.main;
+    v.old = r.old;  v.p2 = r.old;
     if(r.q1) v.q1 = r.q1;
     if(r.q2) v.q2 = r.q2;
     if(r.unit === "-") v.unit = "";
@@ -881,7 +891,8 @@ function render(){
     show("i-from", dts === "on");
     show("i-to",   dts === "on");
     r.querySelector(".i-main").placeholder =
-      (m === "pct") ? "אחוז" : (m === "club" ? "מחיר מועדון" : "מחיר");
+      (m === "pct") ? "אחוז (ריק = בלי תג)"
+    : (m === "club" ? "מחיר מועדון (ריק = בלי תג)" : "מחיר (ריק = בלי תג)");
     r.querySelector(".i-old").placeholder = (m === "multi") ? "מחיר 2" : "מחיר רגיל";
     r.querySelector(".i-q1").placeholder = (m === "multi") ? "כמות 1" : "כמות";
     if(m === "multi") r.querySelector(".i-main").placeholder = "מחיר 1";
