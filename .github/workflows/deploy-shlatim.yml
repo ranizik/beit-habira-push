@@ -1,0 +1,80 @@
+# העלאה אוטומטית של עורך השלטים לאתר (beit-habira.com/tasks/shlatim) בכל שינוי בתיקייה tasks-app/shlatim/
+# מופרד מההעלאה של תכל׳ס בכוונה: אלה שתי אפליקציות נפרדות, ותקלה באחת
+# לא צריכה לעצור את השנייה. הבדיקות של תכל׳ס לא רצות כאן.
+name: Deploy שלטים
+
+on:
+  push:
+    branches: [main]
+    paths: ['tasks-app/shlatim/**', '.github/workflows/deploy-shlatim.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-shlatim
+  cancel-in-progress: false
+
+env:
+  FTP_SERVER: ftp.beit-habira.com
+  FTP_USERNAME: u589313841.tasksci
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: בדיקה שהגרסה עלתה
+        run: |
+          if git rev-parse HEAD~1 >/dev/null 2>&1 && ! git diff --quiet HEAD~1 HEAD -- tasks-app/shlatim/index.html; then
+            OLD=$(git show HEAD~1:tasks-app/shlatim/index.html | grep -o 'גרסה [0-9]*' | head -1 || true)
+            NEW=$(grep -o 'גרסה [0-9]*' tasks-app/shlatim/index.html | head -1)
+            OLDSW=$(git show HEAD~1:tasks-app/shlatim/sw.js | grep -o 'shlatim-v[0-9]*' | head -1 || true)
+            NEWSW=$(grep -o 'shlatim-v[0-9]*' tasks-app/shlatim/sw.js | head -1)
+            echo "old: $OLD / $OLDSW   new: $NEW / $NEWSW"
+            if [ "$OLD" = "$NEW" ]; then echo "::error::index.html השתנה אבל מספר הגרסה לא עלה"; exit 1; fi
+            if [ "$OLDSW" = "$NEWSW" ]; then echo "::error::index.html השתנה אבל CACHE ב-sw.js לא עלה — טלפונים לא יתעדכנו"; exit 1; fi
+          fi
+
+      - name: בדיקה שהקובץ תקין
+        run: |
+          node -e '
+            const fs = require("fs");
+            const html = fs.readFileSync("tasks-app/shlatim/index.html", "utf8");
+            const parts = html.match(/<script>([\s\S]*?)<\/script>/g) || [];
+            const body = parts.map(p => p.slice(8, -9)).sort((a, b) => b.length - a.length)[0];
+            if (!body) { console.error("לא נמצא קוד באפליקציה"); process.exit(1); }
+            new Function(body);
+            console.log("תקין, " + Math.round(html.length / 1024) + "KB");
+          '
+
+      - name: בדיקה שהוגדרה סיסמת FTP
+        env:
+          HAS_PW: ${{ secrets.FTP_PASSWORD != '' }}
+        run: |
+          if [ "$HAS_PW" != "true" ]; then echo "::error::חסר Secret בשם FTP_PASSWORD (Settings → Secrets and variables → Actions)"; exit 1; fi
+
+      - name: העלאה ל-Hostinger
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ env.FTP_SERVER }}
+          username: ${{ env.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: ./tasks-app/shlatim/
+          server-dir: ./shlatim/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            README.md
+
+      - name: בדיקה שהאתר מגיש את הגרסה החדשה
+        run: |
+          WANT=$(grep -o 'גרסה [0-9]*' tasks-app/shlatim/index.html | head -1)
+          for i in 1 2 3 4 5 6; do
+            GOT=$(curl -fsS "https://beit-habira.com/tasks/shlatim/?v=$(date +%s%N)" | grep -o 'גרסה [0-9]*' | head -1 || true)
+            echo "want: $WANT  got: $GOT"
+            [ "$GOT" = "$WANT" ] && exit 0
+            sleep 10
+          done
+          echo "::error::האתר לא מגיש את הגרסה החדשה"; exit 1

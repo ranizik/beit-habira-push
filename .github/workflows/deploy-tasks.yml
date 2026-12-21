@@ -8,7 +8,12 @@ name: Deploy תכל׳ס
 on:
   push:
     branches: [main]
-    paths: ['tasks-app/**', 'tests/**', 'tools/**', '.github/workflows/deploy-tasks.yml']
+    paths:
+      - 'tasks-app/**'
+      - '!tasks-app/shlatim/**'   # לעורך השלטים יש העלאה נפרדת משלו
+      - 'tests/**'
+      - 'tools/**'
+      - '.github/workflows/deploy-tasks.yml'
   workflow_dispatch:
 
 concurrency:
