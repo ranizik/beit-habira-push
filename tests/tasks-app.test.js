@@ -736,3 +736,10 @@ test('אפליקציה: הוספת משימה לא פותחת חלון Google', 
   const autoCalls = [...html.matchAll(/ensureGcalToken\(/g)].length;
   assert.equal(autoCalls, 3, 'הגדרה + כפתור 📅 + הקריאה המוגנת בהוספה');
 });
+
+// הבדיקה של הטווח למעלה רצה על השעון האמיתי, ולכן עברה ב-19.12 ונשברה ב-21.12:
+// התקלה קיימת רק ב-20 עד 23 בחודש. כאן מריצים את כל ימי השנה.
+test('אפליקציה: טווח "מה-19 לחודש עד ה-23 לחודש" נכון בכל יום בחודש', { timeout: 120000 }, () => {
+  const out = execFileSync('node', [path.join(APP, '..', 'tools', 'range-probe.js')], { encoding: 'utf8' });
+  assert.match(out, /✅ 365\/365/, out);
+});

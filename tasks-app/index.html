@@ -1004,6 +1004,10 @@ function parseHebrewDateTime(text, noRange) {
             if(db<da) db=new Date(da.getFullYear(), da.getMonth()+1, nB);
           }
           if(da && db && DOW_ONLY.test(B)){ while(db<da) db=new Date(db.getFullYear(), db.getMonth(), db.getDate()+7); }
+          // "מה-19 לחודש עד ה-23 לחודש" כשהיום כבר ה-22: ההתחלה מתגלגלת לחודש
+          // הבא והסיום נשאר בחודש הנוכחי, הטווח נראה הפוך, וההתאמה הנכונה
+          // נדחית לטובת התאמה קצרה יותר שמשאירה "לחודש" בשם המשימה.
+          if(da && db && db<da){ const c=new Date(db.getFullYear(), db.getMonth()+1, db.getDate()); if(c>=da) db=c; }
           if(da && db && db>=da){
             rngA=da; rngB=db;
             if(pa&&pa.time) time=pa.time;
@@ -3719,7 +3723,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-19c';
+const APP_VERSION='2026-12-22a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
