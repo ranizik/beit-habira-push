@@ -1,0 +1,18 @@
+name: Check site
+on: { workflow_dispatch: {} }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "=== האתר ==="
+          for u in "https://beit-habira.com/tasks/shlatim/" "https://beit-habira.com/tasks/" "https://beit-habira.com/retail/"; do
+            printf '%-45s ' "$u"
+            curl -sS -o /dev/null -m 25 -w 'HTTP %{http_code} in %{time_total}s\n' "$u?cb=$RANDOM" || echo "FAILED"
+          done
+          echo "=== גרסה חיה ==="
+          curl -fsS -m 25 "https://beit-habira.com/tasks/shlatim/?cb=$RANDOM" | grep -o 'גרסה [0-9]*' | head -1 || true
+          echo "=== FTP פורט 21 ==="
+          timeout 20 bash -c 'cat < /dev/null > /dev/tcp/ftp.beit-habira.com/21' && echo "פורט 21 פתוח" || echo "פורט 21 חסום/לא מגיב"
+          echo "=== באנר FTP ==="
+          timeout 20 curl -sS -m 15 ftp://ftp.beit-habira.com/ --user "anonymous:x" 2>&1 | head -3 || true
