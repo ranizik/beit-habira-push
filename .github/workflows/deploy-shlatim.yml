@@ -63,6 +63,8 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./tasks-app/shlatim/
           server-dir: ./shlatim/
+          timeout: 180000
+          log-level: minimal
           exclude: |
             **/.git*
             **/.git*/**
