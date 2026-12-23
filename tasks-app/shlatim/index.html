@@ -199,6 +199,14 @@ button.ghost:hover{background:var(--paper)}
 .pv b{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frame{overflow:hidden;box-shadow:0 2px 10px rgba(26,22,19,.14);border-radius:4px}
 .multi{margin-top:14px}
+.saverow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-bottom:10px}
+.saverow input{flex:1 1 200px;min-width:0}
+#saved{display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
+.sv{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper)}
+.sv-name{font-weight:800;flex:1 1 140px;min-width:0}
+.sv-meta{font-size:12px;color:var(--muted);flex:0 0 auto}
+.sv button{flex:0 0 auto}
 .multi-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mini{border:1px solid var(--gold);background:transparent;color:inherit;border-radius:999px;
   padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
@@ -249,7 +257,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 33</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 34</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -326,6 +334,15 @@ button.ghost:hover{background:var(--paper)}
       <div id="items"></div>
       <p class="hint" id="items-hint"></p>
     </div>
+
+    <details class="fold" id="fold-saved">
+      <summary>שלטים שמורים<span class="sum-note" id="saved-note"></span></summary>
+      <div class="saverow">
+        <input id="f-savename" placeholder="שם לשמירה — למשל: פיצוחים דצמבר">
+        <button type="button" class="mini" id="btn-save">שמור את הדף הזה</button>
+      </div>
+      <div id="saved"></div>
+    </details>
 
     <details class="fold" id="fold-look">
       <summary>עיצוב ותנאים<span class="sum-note">יישור, כיוון, אזהרה, תאריכים</span></summary>
@@ -429,6 +446,68 @@ var DEFAULTS = {title:"חיסול", sub:"כל היינות במדף זה", mode:
                 q1:"1", p1:"49.90", q2:"2", p2:"80", c1:"", c2:"", align:"start", orient:"land", unit:"", dates:"off", from:"", to:"", legal:"המבצע כפוף למלאי. החברה רשאית לשנות או לבטל את המבצע בכל עת.", stock:"בזמן שהמלאי נמשך",
                 note:"על המחיר המצוין על גבי הבקבוק", foot:"warn"};
 var KEY = "bhb-signs-v1";
+var SKEY = "bhb-signs-saved-v1";
+var MAXSAVED = 25;
+
+function savedList(){
+  try{ var a = JSON.parse(localStorage.getItem(SKEY)); return Array.isArray(a) ? a : []; }
+  catch(e){ return []; }
+}
+function savedPut(a){
+  try{ localStorage.setItem(SKEY, JSON.stringify(a.slice(0, MAXSAVED))); }catch(e){}
+}
+function savedWhen(iso){
+  var t = new Date(iso);
+  if(isNaN(t)) return "";
+  var two = function(n){ return (n < 10 ? "0" : "") + n; };
+  return two(t.getDate()) + "." + two(t.getMonth() + 1) + "." + String(t.getFullYear()).slice(2) +
+         " " + two(t.getHours()) + ":" + two(t.getMinutes());
+}
+function savedAdd(name, auto){
+  var d = read();
+  var a = savedList();
+  if(auto && a.length && a[0].auto && JSON.stringify(a[0].data) === JSON.stringify(d)) return;
+  a.unshift({id: String(Date.now()), name: name, at: new Date().toISOString(), auto: !!auto, data: d});
+  savedPut(a);
+  renderSaved();
+}
+function savedApply(it){
+  var d = it.data || {};
+  var merged = {}; for(var k in DEFAULTS) merged[k] = DEFAULTS[k];
+  for(var k2 in d) merged[k2] = d[k2];
+  write(merged);
+  el("items").innerHTML = "";
+  (d.items || []).slice(0, MAXITEMS).forEach(function(r){ el("items").appendChild(itemRow(r)); });
+  render();
+  say("נטען: " + (it.name || "ללא שם"));
+  window.scrollTo(0, 0);
+}
+function renderSaved(){
+  var a = savedList(), box = el("saved");
+  box.innerHTML = "";
+  el("saved-note").textContent = a.length ? a.length + " שמורים" : "עוד אין";
+  if(!a.length){
+    box.innerHTML = '<p class="hint">אחרי שתכין דף שלטים, תן לו שם ולחץ "שמור את הדף הזה". ' +
+      'כל הדפסה גם נשמרת כאן לבד, כדי שתמיד אפשר לחזור אחורה.</p>';
+    return;
+  }
+  a.forEach(function(it){
+    var n = 1 + ((it.data && it.data.items) ? it.data.items.length : 0);
+    var row = document.createElement("div");
+    row.className = "sv";
+    row.innerHTML = '<span class="sv-name">' + esc(it.name || "ללא שם") + '</span>' +
+      '<span class="sv-meta">' + n + (n === 1 ? " שלט · " : " שלטים · ") + savedWhen(it.at) +
+      (it.auto ? " · אוטומטי" : "") + '</span>' +
+      '<button type="button" class="mini load">טען</button>' +
+      '<button type="button" class="mini del">מחק</button>';
+    row.querySelector(".load").addEventListener("click", function(){ savedApply(it); });
+    row.querySelector(".del").addEventListener("click", function(){
+      savedPut(savedList().filter(function(x){ return x.id !== it.id; }));
+      renderSaved();
+    });
+    box.appendChild(row);
+  });
+}
 var el = function(id){ return document.getElementById(id); };
 
 function read(){
@@ -440,6 +519,8 @@ function read(){
           align:el("f-align").value, orient:el("f-orient").value,
           unit:el("f-unit").value,
           items:readItems(),
+          sizes:SIZES.filter(function(x){ return el("s-"+x.id).checked; })
+                     .map(function(x){ return x.id; }),
           dates:el("f-dates").value,
           from:el("f-from").value, to:el("f-to").value, legal:el("f-legal").value,
           stock:el("f-stock").value,
@@ -456,6 +537,9 @@ function write(d){
   el("f-from").value=d.from; el("f-to").value=d.to; el("f-legal").value=d.legal;
   el("f-stock").value=d.stock;
   el("f-note").value=d.note; el("f-foot").value=d.foot;
+  if(Array.isArray(d.sizes) && d.sizes.length){
+    SIZES.forEach(function(x){ el("s-"+x.id).checked = d.sizes.indexOf(x.id) >= 0; });
+  }
 }
 function dmy(iso){
   if(!iso) return "";
@@ -1043,6 +1127,7 @@ function buildSheets(d, list, vs){
 
 function doPrint(){
   var d = read(), list = activeSizes(), vs = variants(d);
+  savedAdd((d.title || "דף שלטים") + " — הדפסה", true);
   buildSheets(d, list, vs);
   busy(true); say("מכין את הקבצים להדפסה…");
   /* one image per sign per size, rendered one at a time so phones cope */
@@ -1131,6 +1216,13 @@ el("btn-reset").addEventListener("click", function(){
   el("items").innerHTML = "";
   write(DEFAULTS); render();
 });
+el("btn-save").addEventListener("click", function(){
+  var name = el("f-savename").value.trim() ||
+             (read().title || "דף שלטים") + " " + savedWhen(new Date().toISOString());
+  savedAdd(name, false);
+  el("f-savename").value = "";
+  say("נשמר: " + name);
+});
 el("btn-additem").addEventListener("click", function(){
   if(el("items").children.length >= MAXITEMS) return;
   el("items").appendChild(itemRow({}));
@@ -1148,6 +1240,7 @@ try{
     (sv.items || []).slice(0, MAXITEMS).forEach(function(r){ el("items").appendChild(itemRow(r)); });
   }
 }catch(e){}
+renderSaved();
 render();
 window.__sgOK = true;
 if(document.fonts && document.fonts.ready){ document.fonts.ready.then(render); }
