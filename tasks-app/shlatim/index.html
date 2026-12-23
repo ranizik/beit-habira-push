@@ -181,6 +181,12 @@ button.ghost:hover{background:var(--paper)}
   backdrop-filter:blur(8px)}
 .bar button{flex:1 1 0;min-width:0;padding:12px 10px}
 .bar-count{flex:0 0 auto;font-size:13px;font-weight:700;color:var(--muted);max-width:40%}
+.pdfbar{position:fixed;inset-inline:0;bottom:0;z-index:41;display:flex;gap:10px;
+  padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px))
+        max(14px,env(safe-area-inset-left,0px));
+  background:var(--wine);border-top:1px solid rgba(255,255,255,.15)}
+.pdfbar button{flex:1 1 0;padding:12px 10px}
+.pdfbar button.ghost{flex:0 0 auto;color:var(--cream);border-color:rgba(255,255,255,.4)}
 .wrap{padding-bottom:96px}
 .pvbar{position:sticky;top:0;z-index:20;background:var(--paper);
   padding:10px 0 8px;margin-bottom:14px;border-bottom:1px solid var(--line)}
@@ -257,7 +263,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 34</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 35</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -414,6 +420,7 @@ button.ghost:hover{background:var(--paper)}
     <button id="btn-print">הדפסה</button>
     <button id="btn-png" class="alt">הורדה</button>
   </div>
+  <div class="pdfbar" id="pdfbar" hidden></div>
 
   <p class="hint">
     מסמנים אילו גדלים רוצים — אחד, שניים או שלושה — ואז הדפסה או הורדה.
@@ -1153,6 +1160,7 @@ function doPrint(){
       });
       shotURLs = made;
       setPageCSS(d.orient === "port");
+      if(IOS){ return printViaPDF(d, list, vs, urls); }
       say("");
       busy(false);
       setTimeout(function(){ window.print(); }, 120);
@@ -1162,6 +1170,184 @@ function doPrint(){
       say("לא הצלחתי להכין תמונה — מדפיס רגיל. אם הצבע חסר, סמן ״הדפסת רקעים״ בחלון ההדפסה.");
       setTimeout(function(){ window.print(); }, 150);
     });
+}
+
+/* ---------- PDF: the only way an iPhone can reach a printer ----------
+   iOS does nothing on window.print() inside an installed app, so there we
+   build the pages into a PDF and hand it to the share sheet, where AirPrint
+   lives. Each page is one JPEG, wrapped in a minimal PDF by hand so the app
+   stays a single offline file. */
+var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+var STANDALONE = window.navigator.standalone === true ||
+                 (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+
+function loadImg(url){
+  return new Promise(function(res, rej){
+    var i = new Image();
+    i.onload = function(){ res(i); };
+    i.onerror = rej;
+    i.src = url;
+  });
+}
+
+/* one printed page, drawn exactly like the on-screen sheet */
+function sheetCanvas(d, s, page, imgs, dpi){
+  var k = dpi / 96, gap = 18;
+  var sw = (d.orient === "port") ? 794 : 1123;
+  var sh = (d.orient === "port") ? 1123 : 794;
+  var c = document.createElement("canvas");
+  c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  var x = c.getContext("2d");
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
+  var g = gridOf(s, d);
+  var cols = Math.min(g.cols, page.length);
+  var rows = Math.ceil(page.length / cols);
+  var gw = cols * s.w + (cols - 1) * gap;
+  var gh = rows * s.h + (rows - 1) * gap;
+  var ox = (sw - gw) / 2, oy = (sh - gh) / 2;
+  page.forEach(function(vi, i){
+    var cc = i % cols, rr = Math.floor(i / cols);
+    var px = ox + (cols - 1 - cc) * (s.w + gap);   /* right to left */
+    var py = oy + rr * (s.h + gap);
+    var im = imgs[vi];
+    if(im) x.drawImage(im, px * k, py * k, s.w * k, s.h * k);
+    if(s.cut){
+      x.save();
+      x.strokeStyle = "#9a9a9a"; x.lineWidth = Math.max(1, k);
+      x.setLineDash([6 * k, 5 * k]);
+      x.strokeRect((px - 8) * k, (py - 8) * k, (s.w + 16) * k, (s.h + 16) * k);
+      x.restore();
+    }
+  });
+  return c;
+}
+
+function b64bytes(b64){
+  var bin = atob(b64), out = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function buildPDF(pages){
+  var parts = [], len = 0, offsets = [];
+  var put = function(x){
+    var b = (typeof x === "string")
+      ? (function(){ var u = new Uint8Array(x.length);
+          for(var i = 0; i < x.length; i++) u[i] = x.charCodeAt(i) & 0xFF; return u; })()
+      : x;
+    parts.push(b); len += b.length;
+  };
+  var obj = function(n, body){ offsets[n] = len; put(n + " 0 obj\n" + body + "\nendobj\n"); };
+
+  put("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  var n = pages.length;
+  var kids = [];
+  for(var i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+  obj(1, "<</Type/Catalog/Pages 2 0 R>>");
+  obj(2, "<</Type/Pages/Kids[" + kids.join(" ") + "]/Count " + n + ">>");
+
+  pages.forEach(function(pg, i){
+    var pn = 3 + i * 3, cn = pn + 1, xn = pn + 2;
+    obj(pn, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + pg.wpt.toFixed(2) + " " +
+            pg.hpt.toFixed(2) + "]/Resources<</XObject<</Im0 " + xn + " 0 R>>>>" +
+            "/Contents " + cn + " 0 R>>");
+    var cs = "q " + pg.wpt.toFixed(2) + " 0 0 " + pg.hpt.toFixed(2) + " 0 0 cm /Im0 Do Q";
+    obj(cn, "<</Length " + cs.length + ">>\nstream\n" + cs + "\nendstream");
+    offsets[xn] = len;
+    put(xn + " 0 obj\n<</Type/XObject/Subtype/Image/Width " + pg.w + "/Height " + pg.h +
+        "/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length " +
+        pg.jpg.length + ">>\nstream\n");
+    put(pg.jpg);
+    put("\nendstream\nendobj\n");
+  });
+
+  var total = 3 + n * 3;
+  var xref = len;
+  var t = "xref\n0 " + total + "\n0000000000 65535 f \n";
+  for(var j = 1; j < total; j++){
+    t += ("0000000000" + (offsets[j] || 0)).slice(-10) + " 00000 n \n";
+  }
+  t += "trailer\n<</Size " + total + "/Root 1 0 R>>\nstartxref\n" + xref + "\n%%EOF\n";
+  put(t);
+
+  var all = new Uint8Array(len), at = 0;
+  parts.forEach(function(b){ all.set(b, at); at += b.length; });
+  return new Blob([all], {type: "application/pdf"});
+}
+
+/* every printed page of the current set, as one PDF */
+function makePrintPDF(d, list, vs, urls){
+  var byId = {}, order = [];
+  pairsOf(vs, list).forEach(function(c){
+    if(!byId[c.s.id]){ byId[c.s.id] = {s: c.s, idx: []}; order.push(byId[c.s.id]); }
+    byId[c.s.id].idx.push(c.i);
+  });
+  var dpi = 200;
+  var pages = [];
+  var seq = Promise.resolve();
+  order.forEach(function(grp){
+    var s = grp.s, g = gridOf(s, d), per = g.cols * g.rows;
+    for(var pg = 0; pg < grp.idx.length; pg += per){
+      (function(page){
+        seq = seq.then(function(){
+          var want = {};
+          page.forEach(function(vi){ want[vi] = urls[s.id + "|" + vi]; });
+          return Promise.all(page.map(function(vi){ return loadImg(want[vi]); }))
+            .then(function(loaded){
+              var imgs = {};
+              page.forEach(function(vi, i){ imgs[vi] = loaded[i]; });
+              var c = sheetCanvas(d, s, page, imgs, dpi);
+              var b64 = c.toDataURL("image/jpeg", 0.92).split(",")[1];
+              pages.push({w: c.width, h: c.height, jpg: b64bytes(b64),
+                          wpt: c.width * 72 / dpi, hpt: c.height * 72 / dpi});
+              c.width = c.height = 1;   /* let the phone reclaim it */
+            });
+        });
+      })(grp.idx.slice(pg, pg + per));
+    }
+  });
+  return seq.then(function(){ return buildPDF(pages); });
+}
+
+function offerPDF(blob, name){
+  var file = null;
+  try{ file = new File([blob], name, {type: "application/pdf"}); }catch(e){}
+  var url = URL.createObjectURL(blob);
+  var bar = el("pdfbar");
+  bar.hidden = false;
+  bar.innerHTML = "";
+  var btn = document.createElement("button");
+  btn.textContent = (IOS ? "שלח למדפסת" : "פתח את קובץ ההדפסה");
+  btn.addEventListener("click", function(){
+    if(file && navigator.canShare && navigator.canShare({files: [file]})){
+      navigator.share({files: [file], title: name}).catch(function(){
+        window.open(url, "_blank");
+      });
+    } else {
+      var a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener";
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+  });
+  var close = document.createElement("button");
+  close.className = "ghost"; close.textContent = "סגור";
+  close.addEventListener("click", function(){
+    bar.hidden = true; URL.revokeObjectURL(url); say("");
+  });
+  bar.appendChild(btn); bar.appendChild(close);
+}
+
+function printViaPDF(d, list, vs, urls){
+  say("מכין קובץ הדפסה…");
+  return makePrintPDF(d, list, vs, urls).then(function(blob){
+    busy(false);
+    say(IOS
+      ? "הקובץ מוכן. לחץ ״שלח למדפסת״, ואז בחר הדפסה בחלון השיתוף."
+      : "קובץ ההדפסה מוכן.");
+    offerPDF(blob, slug(d.title) + ".pdf");
+  });
 }
 
 /* ---------- download ---------- */
