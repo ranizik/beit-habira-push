@@ -70,7 +70,9 @@ jobs:
           for f in $FILES; do
             ok=0
             for try in 1 2 3 4 5; do
-              if curl -sS --ftp-ssl --ftp-pasv --connect-timeout 30 --max-time 300 \
+              # FTP רגיל, בדיוק כמו ההעלאה של תכלס. FTPS (--ftp-ssl) תוקע
+              # את חיבור הנתונים מול הוסטינגר — זו הייתה הסיבה לכשלונות.
+              if curl -sS --ftp-pasv --connect-timeout 30 --max-time 300 \
                    --retry 0 -T "$f" \
                    -u "$FTP_USERNAME:$PW" "ftp://$FTP_SERVER/shlatim/$f"; then
                 echo "✓ $f (ניסיון $try)"; ok=1; break

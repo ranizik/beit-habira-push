@@ -1,0 +1,13 @@
+name: FTP cleanup
+on: { workflow_dispatch: {} }
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PW: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          for f in tiny.txt tiny2.txt; do
+            curl -sS --ftp-pasv -u "u589313841.tasksci:$PW" \
+              -Q "DELE /shlatim/$f" "ftp://ftp.beit-habira.com/shlatim/" -o /dev/null && echo "נמחק $f" || echo "לא היה $f"
+          done
