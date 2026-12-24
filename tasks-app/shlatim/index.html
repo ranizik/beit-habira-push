@@ -104,7 +104,9 @@ window.__sgOK = false;
 .sg-lead{flex-grow:0}
 .sg-foot{border-top:.02em solid rgba(251,248,243,.28);padding-top:.10em;
   display:flex;align-items:center;gap:.26em}
-.sg-mark{display:flex;justify-content:flex-end;margin-bottom:.06em}
+.sg-topline{display:flex;align-items:flex-start;gap:.30em}
+.sg-topline .sg-head{flex:1 1 auto;min-width:0}
+.sg-mark{flex:0 0 auto}
 .sg-foottext{flex-grow:1;min-width:0;text-align:start}
 .sg-foottext > div + div{margin-top:.14em}
 .sg-stock{font-weight:700;color:var(--cream)}
@@ -263,7 +265,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 36</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 37</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -580,25 +582,25 @@ function bandHTML(d, k){
   var e = function(v){ return (v * k).toFixed(3) + "em"; };
   if(bandless(d)) return "";
   if(d.mode === "pct"){
-    return '<div class="sg-band"><span class="sg-num" style="font-size:'+e(.90)+'">'+esc(d.main)+
-           '%</span><span class="sg-word" style="font-size:'+e(.63)+'">הנחה</span></div>';
+    return '<div class="sg-band"><span class="sg-num" style="font-size:'+e(1.00)+'">'+esc(d.main)+
+           '%</span><span class="sg-word" style="font-size:'+e(.70)+'">הנחה</span></div>';
   }
   var unit = function(sz){
     return d.unit ? '<span class="sg-unit" style="font-size:'+e(sz)+'">'+esc(d.unit)+'</span>' : "";
   };
   if(d.mode === "price"){
     return '<div class="sg-band">'+
-           '<span class="sg-num" style="font-size:'+e(.90)+'">'+esc(d.main)+'</span>'+
-           '<span class="sg-cur" style="font-size:'+e(.40)+'">₪</span>'+
+           '<span class="sg-num" style="font-size:'+e(1.00)+'">'+esc(d.main)+'</span>'+
+           '<span class="sg-cur" style="font-size:'+e(.44)+'">₪</span>'+
            unit(.26)+'</div>';
   }
   if(d.mode === "one"){
     return '<div class="sg-band one">'+
       (d.c1 ? '<div class="sg-cap" style="font-size:'+e(.17)+'">'+esc(d.c1)+'</div>' : "")+
       '<div class="sg-oneline">'+
-      '<span class="sg-num" style="font-size:'+e(1.06)+'">'+esc(d.q1)+'</span>'+
-      '<span class="sg-word" style="font-size:'+e(.52)+'">\u05D1-</span>'+
-      '<span class="sg-num" style="font-size:'+e(1.06)+'">'+esc(d.p1)+'</span>'+
+      '<span class="sg-num" style="font-size:'+e(1.18)+'">'+esc(d.q1)+'</span>'+
+      '<span class="sg-word" style="font-size:'+e(.58)+'">\u05D1-</span>'+
+      '<span class="sg-num" style="font-size:'+e(1.18)+'">'+esc(d.p1)+'</span>'+
       '<span class="sg-cur" style="font-size:'+e(.44)+'">\u20AA</span>'+
       '</div></div>';
   }
@@ -607,9 +609,9 @@ function bandHTML(d, k){
       return '<div class="sg-half">'+
         (cap ? '<div class="sg-cap" style="font-size:'+e(.15)+'">'+esc(cap)+'</div>' : "")+
         '<div class="sg-oneline">'+
-        '<span class="sg-num" style="font-size:'+e(.63)+'">'+esc(qty)+'</span>'+
+        '<span class="sg-num" style="font-size:'+e(.70)+'">'+esc(qty)+'</span>'+
         '<span class="sg-word" style="font-size:'+e(.28)+'">\u05D1-</span>'+
-        '<span class="sg-num" style="font-size:'+e(.63)+'">'+esc(price)+'</span>'+
+        '<span class="sg-num" style="font-size:'+e(.70)+'">'+esc(price)+'</span>'+
         '<span class="sg-cur" style="font-size:'+e(.27)+'">\u20AA</span>'+
         '</div></div>';
     };
@@ -621,11 +623,11 @@ function bandHTML(d, k){
   return '<div class="sg-band two">'+
     '<div class="sg-half"><div class="sg-lbl" style="font-size:'+e(.19)+'">מחיר מועדון</div>'+
     '<div class="sg-main">'+
-    '<span class="sg-num" style="font-size:'+e(.70)+'">'+esc(d.main)+'</span>'+
+    '<span class="sg-num" style="font-size:'+e(.78)+'">'+esc(d.main)+'</span>'+
     '<span class="sg-cur" style="font-size:'+e(.33)+'">₪</span>'+unit(.20)+'</div></div>'+
     '<div class="sg-half sg-old"><div class="sg-lbl" style="font-size:'+e(.19)+'">מחיר רגיל</div>'+
     '<div class="sg-main">'+
-    '<span class="sg-num" style="font-size:'+e(.52)+'">'+esc(d.old)+'</span>'+
+    '<span class="sg-num" style="font-size:'+e(.58)+'">'+esc(d.old)+'</span>'+
     '<span class="sg-cur" style="font-size:'+e(.29)+'">₪</span>'+unit(.18)+'</div></div></div>';
 }
 
@@ -653,22 +655,27 @@ function signHTML(d, size, fit){
     (legalTxt ? '<div class="sg-legal" style="font-size:'+fs.legal+'">'+esc(legalTxt)+'</div>' : "") +
     (warnTxt ? '<div class="sg-warn" style="font-size:'+fs.warn+'">'+esc(warnTxt)+'</div>' : "") +
     '</div></div>';
-  var avail = size.w - 2*(0.44*size.fs);
+  var logoEm = size.tiny ? 0.92 : (size.card ? 1.20 : 1.54);
+  var avail = size.w - 2*(0.44*size.fs) - (logoEm + 0.30)*size.fs;
   var k = fit.k || 1;
   var noBand = bandless(d);
-  var tCap = (noBand ? 1.16 : 0.75) * size.fs;
-  var tFs = fit.t || fitSize(d.title, "900", "'Frank Ruhl Libre', Georgia, serif", tCap, avail);
+  var tCap = (noBand ? 1.16 : 0.90) * size.fs;
+  /* the headline may run to two lines, so a short name can be set large
+     instead of being shrunk to fit beside the logo on one line */
+  var tFs = fit.t || fitSize(d.title, "900", "'Frank Ruhl Libre', Georgia, serif", tCap, avail * 1.85);
   var sFs = Math.max(0.20*size.fs, Math.min(tFs * 0.40,
               fitSize(d.sub, "700", "'Assistant', sans-serif", 0.42*size.fs, avail)));
   return '<div dir="rtl" class="sign'+(size.card?" card":"")+(size.tiny?" tiny":"")+(size.h>size.w?" tall":"")+
     '" style="width:'+size.w+'px;height:'+size.h+
     'px;font-size:'+size.fs+'px">'+
-    '<div class="sg-mark">'+ (fit.measure ? MARK_FIT : MARK) +'</div>'+
-    '<div class="'+(noBand ? "sg-grow" : "sg-lead")+'"></div>'+
+    '<div class="sg-topline">'+
     '<div class="sg-head" style="text-align:'+(d.align || "start")+'">'+
     '<div class="sg-title" style="font-size:'+tFs+'px">'+esc(d.title)+'</div>'+
     (d.sub ? '<div class="sg-sub" style="font-size:'+sFs+'px">'+esc(d.sub)+'</div>' : "")+
     '</div>'+
+    '<div class="sg-mark">'+ (fit.measure ? MARK_FIT : MARK) +'</div>'+
+    '</div>'+
+    '<div class="'+(noBand ? "sg-grow" : "sg-lead")+'"></div>'+
     bandHTML(d, k) + noteTxt +
     '<div class="sg-grow"></div>' + foot + '</div>';
 }
@@ -695,7 +702,7 @@ function overflowAt(d, size, fit){
   var cs = window.getComputedStyle(sg);
   var padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   var inner = 0;
-  ["sg-mark", "sg-head", "sg-band", "sg-foot"].forEach(function(c){
+  ["sg-topline", "sg-band", "sg-foot"].forEach(function(c){
     var e = sg.querySelector("." + c);
     if(e) inner += e.offsetHeight;
   });
