@@ -265,7 +265,7 @@ button.ghost:hover{background:var(--paper)}
 <body>
 
 <div class="wrap">
-  <h1>עורך שלטים <span class="ver">גרסה 37</span></h1>
+  <h1>עורך שלטים <span class="ver">גרסה 38</span></h1>
   <p class="lead">משנים את המלל, בוחרים גדלים, ומדפיסים או מורידים. כל עמוד יוצא על A4 — הכרטיסייה והבינוני ממורכזים עם קו גזירה.</p>
 
   <div class="pvbar" id="pvbar">
@@ -642,8 +642,8 @@ function signHTML(d, size, fit){
   var warnTxt = d.foot === "warn" ? WARN : "";
   var noteTxt = "";
   var fs = size.card
-    ? { note: ".20em", stock: ".175em", warn: ".165em", legal: ".155em" }
-    : { note: ".17em", stock: ".14em", warn: ".13em", legal: ".11em" };
+    ? { note: ".225em", stock: ".20em", warn: ".19em", legal: ".18em" }
+    : { note: ".215em", stock: ".19em", warn: ".18em", legal: ".17em" };
   var dates = datesLine(d);
   var noteTxt2 = size.tiny ? "" : d.note;
   var legalTxt = size.tiny ? "" : d.legal;
@@ -662,7 +662,8 @@ function signHTML(d, size, fit){
   var tCap = (noBand ? 1.16 : 0.90) * size.fs;
   /* the headline may run to two lines, so a short name can be set large
      instead of being shrunk to fit beside the logo on one line */
-  var tFs = fit.t || fitSize(d.title, "900", "'Frank Ruhl Libre', Georgia, serif", tCap, avail * 1.85);
+  var tFs = fit.t || (fitSize(d.title, "900", "'Frank Ruhl Libre', Georgia, serif", tCap, avail * 1.85)
+                      * (fit.tmul || 1));
   var sFs = Math.max(0.20*size.fs, Math.min(tFs * 0.40,
               fitSize(d.sub, "700", "'Assistant', sans-serif", 0.42*size.fs, avail)));
   return '<div dir="rtl" class="sign'+(size.card?" card":"")+(size.tiny?" tiny":"")+(size.h>size.w?" tall":"")+
@@ -741,7 +742,18 @@ function fitTitle(d, size){
   }
   var hi = 2.8, lo = 0.70;
   if(overflowAt(d, size, {k: hi}) <= target) return {k: hi};
-  if(overflowAt(d, size, {k: lo}) > target) return {k: lo};
+  if(overflowAt(d, size, {k: lo}) > target){
+    /* the price box is already as small as it goes and the sign still
+       overflows — on a small label with every bottom line switched on.
+       the headline gives way, so the warnings stay readable. */
+    var mh = 1, ml = 0.28;
+    if(overflowAt(d, size, {k: lo, tmul: ml}) > target) return {k: lo, tmul: ml};
+    for(var q = 0; q < 7; q++){
+      var mm = (mh + ml) / 2;
+      if(overflowAt(d, size, {k: lo, tmul: mm}) <= target){ ml = mm; } else { mh = mm; }
+    }
+    return {k: lo, tmul: ml};
+  }
   for(var i = 0; i < 7; i++){
     var mid = (hi + lo) / 2;
     if(overflowAt(d, size, {k: mid}) <= target){ lo = mid; } else { hi = mid; }
@@ -751,7 +763,7 @@ function fitTitle(d, size){
 
 function fitFor(d, size){
   var key = size.id + "|" + d.title + "|" + d.sub + "|" + d.mode + "|" + d.c1 + "|" + d.c2 +
-            "|" + d.note + "|" + d.stock + "|" + d.legal + "|" + d.foot + "|" + d.dates + "|" + d.unit + "|" + d.from + "|" + d.to +
+            "|" + d.note + "|" + d.stock + "|" + d.legal + "|" + d.foot + "|" + d.dates + "|" + d.unit + "|" + d.from + "|" + d.to + "|" + d.from + "|" + d.to +
             "|" + d.main + "|" + d.old + "|" + d.q1 + "|" + d.p1 + "|" + d.q2 + "|" + d.p2;
   if(fitCache.key !== key){ fitCache = { key: key, vals: {} }; }
   var sk = size.id + "x" + size.w;
