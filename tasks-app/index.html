@@ -318,6 +318,7 @@ body{font-family:'Rubik',system-ui,Arial,sans-serif;background:var(--bg);color:v
     <button class="notif-status" id="help-btn" onclick="hdrGo(showHelp)">❓ עזרה – איך משתמשים</button>
     <button class="notif-status" id="doctor-btn" onclick="hdrGo(showDoctor)">🩺 משהו לא עובד?</button>
     <button class="notif-status" id="chat-btn" onclick="hdrGo(showChat)" style="display:none">✉️ הודעות</button>
+    <button class="notif-status" id="wa-btn" onclick="hdrGo(showWhatsapp)" style="display:none">🟢 חבר וואטסאפ</button>
     <button class="notif-status" id="sup-btn" onclick="hdrGo(showSupport)">💬 דבר איתי</button>
     <button class="notif-status" id="stats-btn" onclick="location.href='/admin'" style="display:none">📊 ניהול</button>
     <button class="notif-status" id="logout-btn" onclick="hdrGo(logout)" style="display:none">⏻ התנתק</button>
@@ -392,7 +393,8 @@ function pickList(v){ closeListMenu(); if(v==='__all') showAllTasks(); else if(v
 document.addEventListener('click',e=>{ if(!e.target.closest('#list-menu')&&!e.target.closest('#list-pick')) closeListMenu(); });
 // ── תפריט בכותרת (כל הכפתורים ברשימה נפתחת) ──
 function toggleHdrMenu(e){ if(e) e.stopPropagation(); const m=document.getElementById('hdr-menu'), b=document.getElementById('menu-btn'); const open=!m.classList.contains('open'); m.classList.toggle('open',open); b.setAttribute('aria-expanded',open?'true':'false');
-  if(open && typeof chatBadge==='function') chatBadge(); }  // בכל פתיחת תפריט: מונה ההודעות מתעדכן
+  if(open && typeof chatBadge==='function') chatBadge();
+  if(open && typeof waBadge==='function') waBadge(); }  // בכל פתיחת תפריט: מונה ההודעות ומצב הוואטסאפ
 function closeHdrMenu(){ const m=document.getElementById('hdr-menu'); if(m&&m.classList.contains('open')){ m.classList.remove('open'); document.getElementById('menu-btn').setAttribute('aria-expanded','false'); } }
 function hdrGo(fn){ closeHdrMenu(); try{ fn(); }catch(e){ console.error(e); } }
 document.addEventListener('click',e=>{ if(!e.target.closest('#hdr-menu')&&!e.target.closest('#menu-btn')) closeHdrMenu(); });
@@ -2855,6 +2857,62 @@ async function shareTachles(){
   try{ await navigator.clipboard.writeText(txt); showToast('הקישור הועתק ✓'); return; }catch(e){}
   window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');
 }
+// ── וואטסאפ ──────────────────────────────────────────────────────────
+// מספר תכל׳ס במטא. מספר בדיקה כרגע - שולח רק לנמענים מאומתים.
+const WA_NUMBER='15556539027';
+async function waApi(path, body){
+  try{
+    const u=TASKS_APP.auth().currentUser; if(!u) return null;
+    const t=await u.getIdToken();
+    const r=await fetch(STAFF_API+'/tasks/whatsapp/'+path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify(body||{})});
+    return await r.json();
+  }catch(e){ return null; }
+}
+// הכפתור מופיע רק למי שהפיצ'ר פתוח עבורו. שרת ישן שלא מכיר את הנתיב
+// מחזיר null - ואז לא מציגים כלום, בלי לשבור את התפריט.
+async function waBadge(){
+  const b=document.getElementById('wa-btn'); if(!b) return;
+  const j=await waApi('status');
+  if(!j||!j.ok||!j.on){ b.style.display='none'; return; }
+  b.style.display='';
+  b.textContent = j.linked ? '🟢 וואטסאפ מחובר' : '🟢 חבר וואטסאפ';
+  window.waLinked=!!j.linked; window.waPhone=j.phone||null;
+}
+async function showWhatsapp(){
+  try{ if(typeof closeMenu==='function') closeMenu(); }catch(e){}
+  const j=await waApi('status');
+  if(!j||!j.ok||!j.on){ showToast('החיבור לוואטסאפ עדיין לא פתוח'); return; }
+  const ov=document.createElement('div'); ov.id='wa-ov';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(15,13,45,.55);z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px';
+  const body = j.linked
+    ? '<div style="font-size:14.5px;line-height:1.7;color:#3A3A52">הוואטסאפ שלך מחובר'+(j.phone?' ('+escA(j.phone)+')':'')+'.<br>'
+      +'שלח הודעה קולית או טקסט למספר של תכל׳ס והמשימה תירשם.</div>'
+      +'<button id="wa-unlink" style="margin-top:14px;width:100%;height:44px;border-radius:12px;border:1.5px solid #FECACA;background:#fff;color:#B91C1C;font-family:inherit;font-weight:600;cursor:pointer">נתק את הוואטסאפ</button>'
+    : '<div style="font-size:14.5px;line-height:1.7;color:#3A3A52">לחיצה תפתח וואטסאפ עם קוד חד־פעמי.<br>שלח את ההודעה כמו שהיא, ואנחנו מחוברים.</div>'
+      +'<button id="wa-go" style="margin-top:14px;width:100%;height:46px;border-radius:12px;border:0;background:#25D366;color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer">פתח וואטסאפ עם הקוד</button>'
+      +'<div id="wa-code" style="margin-top:10px;font-size:13px;color:#6B6B85;text-align:center"></div>';
+  ov.innerHTML='<div style="background:#fff;border-radius:18px;padding:18px;max-width:420px;width:100%;direction:rtl">'
+    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div style="flex:1;font-weight:800;font-size:17px;color:#1E1B4B">🟢 תכל׳ס בוואטסאפ</div>'
+    +'<button id="wa-x" aria-label="סגור" style="width:36px;height:36px;border:0;border-radius:50%;background:#F4F3FB;font-size:17px;cursor:pointer">✕</button></div>'
+    +body+'</div>';
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.onclick=(e)=>{ if(e.target===ov) close(); };
+  document.getElementById('wa-x').onclick=close;
+  const un=document.getElementById('wa-unlink');
+  if(un) un.onclick=async()=>{ un.disabled=true; await waApi('unlink'); close(); waBadge(); showToast('הוואטסאפ נותק'); };
+  const go=document.getElementById('wa-go');
+  if(go) go.onclick=async()=>{
+    go.disabled=true; go.textContent='רגע...';
+    const c=await waApi('code');
+    if(!c||!c.ok||!c.code){ go.disabled=false; go.textContent='פתח וואטסאפ עם הקוד'; showToast('לא הצלחתי להפיק קוד'); return; }
+    const msg='חבר אותי לתכל׳ס: '+c.code;
+    document.getElementById('wa-code').innerHTML='הקוד: <b>'+escA(c.code)+'</b> · תקף '+(c.minutes||10)+' דקות'
+      +'<br><span style="font-size:12px">אם וואטסאפ לא נפתח, שלח ידנית למספר '+escA(WA_NUMBER)+'</span>';
+    go.textContent='פתח וואטסאפ עם הקוד'; go.disabled=false;
+    window.open('https://wa.me/'+WA_NUMBER+'?text='+encodeURIComponent(msg),'_blank');
+  };
+}
 function showQr(){
   document.getElementById('edit-modal')?.remove();
   const ov=document.createElement('div'); ov.className='modal-overlay'; ov.id='edit-modal';
@@ -3723,7 +3781,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-22a';
+const APP_VERSION='2026-12-27a';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());

@@ -743,3 +743,18 @@ test('אפליקציה: טווח "מה-19 לחודש עד ה-23 לחודש" נכ
   const out = execFileSync('node', [path.join(APP, '..', 'tools', 'range-probe.js')], { encoding: 'utf8' });
   assert.match(out, /✅ 365\/365/, out);
 });
+
+// כפתור "חבר וואטסאפ": בלי זה אין מאיפה לקבל את קוד החיבור
+test('אפליקציה: כפתור חיבור וואטסאפ מופיע רק כשהפיצ׳ר פתוח', () => {
+  assert.match(html, /id="wa-btn"[^>]*onclick="hdrGo\(showWhatsapp\)"[^>]*style="display:none"/, 'מוסתר כברירת מחדל');
+  const f = html.slice(html.indexOf('async function waBadge()'), html.indexOf('async function showWhatsapp()'));
+  assert.match(f, /if\(!j\|\|!j\.ok\|\|!j\.on\)\{ b\.style\.display='none'; return; \}/, 'שרת ישן או פיצ׳ר כבוי - לא מציגים');
+  assert.match(f, /j\.linked \? '🟢 וואטסאפ מחובר' : '🟢 חבר וואטסאפ'/, 'הכפתור משקף את המצב');
+  assert.match(html, /if\(open && typeof waBadge==='function'\) waBadge\(\)/, 'מתעדכן בכל פתיחת תפריט');
+  // הקוד נשלח דרך wa.me עם הודעה מוכנה
+  const w = html.slice(html.indexOf('async function showWhatsapp()'), html.indexOf('function showQr()'));
+  assert.match(w, /'חבר אותי לתכל׳ס: '\+c\.code/, 'ההודעה מכילה את הקוד');
+  assert.match(w, /https:\/\/wa\.me\/'\+WA_NUMBER/, 'נפתח וואטסאפ למספר של תכל׳ס');
+  assert.match(w, /escA\(c\.code\)/, 'והקוד מוצג גם כטקסט, למקרה שוואטסאפ לא נפתח');
+  assert.match(w, /wa-unlink/, 'ואפשר לנתק');
+});
