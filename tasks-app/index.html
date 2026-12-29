@@ -3171,9 +3171,28 @@ TASKS_APP.auth().onAuthStateChanged(u=>{
   // רק מי שנכנס מקישור בדפדפן ואין לו כאן כלום - עובר לכתובת החדשה (מחובר)
   if(OLD_HOST && !stayOnOldHost()){ moveToNewDomain(u); return; }
   const lb=document.getElementById('logout-btn');
-  if(u){ const ov=document.getElementById('tasks-login'); if(ov) ov.remove(); if(lb) lb.style.display=''; startTasks(u); }
+  if(u){ const ov=document.getElementById('tasks-login'); if(ov) ov.remove(); if(lb) lb.style.display=''; startTasks(u); askPersist(); }
   else { if(lb) lb.style.display='none'; stopTasks(); showTasksLogin(); }
 });
+
+// ── אחסון קבוע ──
+// בלי זה הדפדפן רשאי למחוק את כל הנתונים של תכל׳ס מתי שירצה - בלחץ אחסון,
+// או בניקוי אוטומטי של דפדפנים שמוחקים אתרים שלא ביקרו בהם כשבוע. כשזה קורה
+// גם ההתחברות נמחקת, והמשתמש חוזר למסך שנראה לו כמו הרשמה מחדש.
+// הבקשה מופנית פעם אחת בלבד לכל מכשיר. דפדפן שלא תומך פשוט מדלג.
+let persistAsked=false;
+async function askPersist(){
+  if(persistAsked) return; persistAsked=true;
+  try{
+    if(!navigator.storage || !navigator.storage.persist) return;
+    if(await navigator.storage.persisted()) return;          // כבר קבוע - אין מה לבקש
+    if(localStorage.getItem('tk_persist_asked')) return;      // לא מציקים שוב ושוב
+    localStorage.setItem('tk_persist_asked','1');
+    const ok=await navigator.storage.persist();
+    // מדווחים רק כשנדחה: ככה נדע בעוד שבועיים אם זה באמת פתר, ולא נקווה
+    if(!ok) diagReport('אחסון קבוע נדחה - ייתכן ניתוק אחרי כמה ימים');
+  }catch(e){}
+}
 
 // ── מעבר לכתובת החדשה ──
 // בכתובת הישנה: מבקשים מהשרת כרטיס כניסה לאותו משתמש ועוברים ל-tachlesapps.com (כולל ?join= ו-?src=)
@@ -3784,7 +3803,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-29a';
+const APP_VERSION='2026-12-29b';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
