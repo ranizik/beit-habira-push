@@ -1883,6 +1883,7 @@ function setupMic() {
     document.getElementById('f-time').value='';
   };
   recognition.onresult=(e)=>{
+    funnelStep('heard');
     clearTimeout(micSilence);
     micSilence=setTimeout(()=>{ if(isRecording) recognition.stop(); }, MIC_SILENCE_MS);
     // כל מה שנאמר מתחילת ההקלטה (כמה משפטים/הפסקות) - מצטבר לטקסט אחד, ונקלט כשההקלטה נגמרת
@@ -2051,6 +2052,7 @@ function micIosHelp(){
   document.body.appendChild(ov); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
 }
 function toggleMic(){
+  funnelStep('mic');
   if(micKbdMode()){ micKeyboard(); return; }
   if(!recognition) setupMic();
   if(!recognition){ if(IS_IOS){ micKbdSet(); micKeyboard(); } return; }
@@ -2788,6 +2790,19 @@ function trackVisit(){
 }
 setTimeout(trackVisit,800);
 function statsPing(){ statsApi('ping',{standalone:isStandalone(), platform:statsPlatform()}); }
+// ── משפך הסשן הראשון ──
+// ארבעה שלבים: המסך נפתח, נלחץ המיקרופון, חזר טקסט, נשמרה משימה. השרת סופר
+// כל אדם פעם אחת לשלב, אז גם אם נשלח שוב זה לא מעוות. השמירה המקומית כאן היא
+// רק כדי לא לשלוח בקשות מיותרות - המקור האמיתי הוא השרת.
+const funnelSent={};
+function funnelStep(step){
+  try{
+    if(funnelSent[step]) return; funnelSent[step]=1;
+    const k='tk_fn_'+step;
+    try{ if(localStorage.getItem(k)) return; localStorage.setItem(k,'1'); }catch(e){}
+    statsApi('funnel',{step:step});
+  }catch(e){}
+}
 window.addEventListener('appinstalled', ()=>statsApi('event',{type:'install'}));
 
 
@@ -2933,7 +2948,7 @@ function showQr(){
 function startTasks(u){
   if(tasksStarted) return;
   if(u.uid==='staff-tasks' || /^ranizik@gmail\.com$/i.test(u.email||'')) markAdminDevice();
-  curUser=u; registerPush(true); setTimeout(showMovedBanner,1500); checkConsent(); watchLists(); gcalServerStatus(); statsPing(); checkAccess(); maybeFirstHelp(); setTimeout(syncLangFromServer,2500); loadOrg().then(handleOrgJoinLink); setTimeout(notifNudge,3000); setTimeout(()=>{try{supCheck();}catch(e){}},2000);
+  curUser=u; funnelStep('opened'); registerPush(true); setTimeout(showMovedBanner,1500); checkConsent(); watchLists(); gcalServerStatus(); statsPing(); checkAccess(); maybeFirstHelp(); setTimeout(syncLangFromServer,2500); loadOrg().then(handleOrgJoinLink); setTimeout(notifNudge,3000); setTimeout(()=>{try{supCheck();}catch(e){}},2000);
   const ob=document.getElementById('org-btn'); if(ob) ob.style.display='';
   // קישור לפאנל הניהול (/admin). זו הסתרה בלבד - ההגנה האמיתית היא בשרת,
   // שלא מחזיר שום נתון ניהול בלי אימות טוקן גוגל והרשאת gadmin.
@@ -3374,6 +3389,7 @@ function addTask(auto){
   if(auto===true && !autoPri && task.pri!=='high') askPriority(id, task.name);
   if(tl) listsApi('notify',{listId:tl,name:task.name,assignee:(task.who&&task.who.uid)||''}).catch(()=>{}); // התראה לשאר חברי הרשימה (ולמי שבאחריותו)
   statsApi('event',{type: auto===true ? 'task_voice' : 'task_typed'});
+  funnelStep('saved');
   document.getElementById('f-name').value=''; document.getElementById('btn-add')?.classList.remove('ready');
   document.getElementById('f-date').value='';
   document.getElementById('f-time').value='';
@@ -3844,7 +3860,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-29c';
+const APP_VERSION='2026-12-29d';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());

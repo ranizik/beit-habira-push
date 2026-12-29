@@ -863,6 +863,21 @@ RENDER.act=async function(){
     + kpi('נרשמו ולא חזרו',nf(R.oneAndDone),'אף פעם לא חזרו אחרי ההרשמה','#B91C1C')
     + kpi('בלי משימה אחת',nf(R.noTask),'נרשמו ולא התחילו','#B91C1C')
     +'</div>'
+    // משפך הסשן הראשון: איפה בדיוק אנשים נעצרים בפעם הראשונה. כל אדם נספר פעם
+    // אחת לשלב, והירידה הגדולה בין שני שלבים היא המקום שבו שווה לתקן.
+    +(function(){
+       const F=(s.funnel||{}).d30; if(!F||!F.opened) return '';
+       const pct=n=>F.opened?Math.round(n/F.opened*100):0;
+       const row=(t,n,note)=>'<tr><td>'+t+'</td><td><b>'+nf(n)+'</b></td><td>'+pct(n)+'%</td><td class="sub">'+note+'</td></tr>';
+       return '<div class="card" style="margin-bottom:13px"><h3>🪜 הסשן הראשון · 30 יום</h3>'
+         +'<div class="sub">כל אדם נספר פעם אחת. הירידה הגדולה היא מה ששווה לתקן.</div>'
+         +'<table class="tb"><thead><tr><th>שלב</th><th>אנשים</th><th>מתוך שנכנסו</th><th></th></tr></thead><tbody>'
+         +row('נכנסו לאפליקציה',F.opened,'')
+         +row('לחצו על המיקרופון',F.mic,F.opened-F.mic>0?(F.opened-F.mic)+' לא לחצו בכלל':'')
+         +row('חזר טקסט מההקלטה',F.heard,F.mic-F.heard>0?(F.mic-F.heard)+' לחצו ולא קיבלו טקסט':'')
+         +row('נשמרה משימה',F.saved,F.heard-F.saved>0?(F.heard-F.saved)+' קיבלו טקסט ולא שמרו':'')
+         +'</tbody></table></div>';
+     })()
     +'<div class="grid g2">'
     +'<div class="card"><h3>🧪 מי שנרשם – עדיין פעיל אחרי</h3><div class="sub">לפי שבוע ההרשמה</div>'
       +(cohorts.length?'<table class="tb"><thead><tr><th>נרשמו בשבוע</th><th>כמה</th><th>אחרי שבוע</th><th>אחרי חודש</th></tr></thead><tbody>'
