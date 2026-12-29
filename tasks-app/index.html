@@ -3000,7 +3000,11 @@ function setupGoogleButton(tries){
     const redirect=/iPhone|iPad|iPod/.test(navigator.userAgent)||isStandalone();
     // קוד חד-פעמי: גוגל חותם אותו בתוך האישור, וכשחוזרים לאפליקציה בודקים שהוא זהה - הגנה מפני כניסה שלא יצאה מכאן
     let nonce=''; try{ nonce=crypto.getRandomValues(new Uint32Array(4)).join('-'); localStorage.setItem('tasks_gsi_nonce',nonce); }catch(e){}
-    google.accounts.id.initialize({client_id:GCAL_CLIENT_ID, callback:onGoogleCredential, ux_mode:redirect?'redirect':'popup', login_uri:STAFF_API+'/tasks/google-login-redirect', auto_select:false, cancel_on_tap_outside:true, nonce, use_fedcm_for_prompt:true, context:'signin'});
+    // כשאנחנו יודעים מי היה מחובר, גוגל מציעה ישר את החשבון הזה - הקשה אחת במקום בחירה
+    const back=lastUser();
+    const cfg={client_id:GCAL_CLIENT_ID, callback:onGoogleCredential, ux_mode:redirect?'redirect':'popup', login_uri:STAFF_API+'/tasks/google-login-redirect', auto_select:!!back, cancel_on_tap_outside:true, nonce, use_fedcm_for_prompt:true, context:back?'use':'signin'};
+    if(back && back.e) cfg.login_hint=back.e;
+    google.accounts.id.initialize(cfg);
     const box=document.createElement('div'); box.id='gsi-btn'; box.style.cssText='display:flex;justify-content:center;min-height:44px';
     host.replaceWith(box);
     google.accounts.id.renderButton(box,{theme:'outline',size:'large',text:'signin_with',shape:'rectangular',locale:curLang,width:276});
@@ -3041,6 +3045,7 @@ function logout(){
     if(!confirm('להתנתק בכל זאת? המשימות שלך לא יהיו נגישות יותר.')) return;
   } else if(!confirm('להתנתק?')) return;
   try{ sessionStorage.setItem('tk_lo','1'); google.accounts.id.disableAutoSelect(); }catch(e){}
+  forgetUser();   // התנתקות מפורשת = "זה לא אני יותר", אז בלי "ברוך שובך" בפעם הבאה
   stopTasks(); TASKS_APP.auth().signOut();
 }
 function showTasksLogin(){
@@ -3049,8 +3054,10 @@ function showTasksLogin(){
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999';
   ov.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px;width:min(320px,90vw);text-align:center;direction:var(--dir,rtl)">'
     +'<img id="login-logo" src="icon-v3-192.png" alt="" style="width:64px;height:64px;border-radius:18px;margin-bottom:8px"><div style="font-weight:800;font-size:22px;color:#1E1B4B">תכל׳ס</div><div style="font-size:13px;color:#5B5B76;margin-bottom:14px">אמרת – זה נרשם</div>'
+    +'<div id="login-welcome" style="display:none;margin:0 0 12px"></div>'
     +'<div id="login-consent" style="display:none;margin:0 0 10px;text-align:start"></div>'
     +'<button id="tasks-google-btn" style="width:100%;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;display:flex;align-items:center;justify-content:center;gap:8px"><i class="ti ti-brand-google"></i> כניסה עם Google</button>'
+    +'<button type="button" id="login-notme" onclick="notMe()" style="display:none;margin-top:10px;background:none;border:0;color:#5B5B76;font-size:13px;font-family:inherit;width:100%">לא אני · כניסה עם חשבון אחר</button>'
     +'<div id="guest-wrap" style="margin-top:12px"><button id="guest-btn" type="button" style="width:100%;padding:10px;font-size:15px;border:0;border-radius:8px;background:#F4F3FB;color:#1E1B4B;font-family:inherit;font-weight:600">המשך בלי Google</button>'
     +'<div id="guest-form" style="display:none;text-align:start"><div style="font-size:13px;color:#5B5B76;margin:6px 0">איך קוראים לך?</div><input id="guest-name" type="text" maxlength="40" autocomplete="given-name" placeholder="השם שלך" style="width:100%;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box">'
     +'<button id="guest-go" type="button" style="margin-top:8px;width:100%;padding:10px;font-size:16px;border:0;border-radius:8px;background:#1E1B4B;color:#fff;font-family:inherit">המשך</button>'
@@ -3067,6 +3074,7 @@ function showTasksLogin(){
   document.getElementById('tasks-google-btn').onclick=googleLogin;
   setupGoogleButton();
   setupLoginConsent();
+  renderWelcomeBack();
   document.getElementById('tasks-pin').addEventListener('keydown',e=>{ if(e.key==='Enter') tasksLogin(); });
   document.getElementById('guest-btn').onclick=()=>{ document.getElementById('guest-btn').style.display='none'; document.getElementById('guest-form').style.display='block'; document.getElementById('guest-name').focus(); };
   document.getElementById('guest-go').onclick=guestStart;
@@ -3171,7 +3179,7 @@ TASKS_APP.auth().onAuthStateChanged(u=>{
   // רק מי שנכנס מקישור בדפדפן ואין לו כאן כלום - עובר לכתובת החדשה (מחובר)
   if(OLD_HOST && !stayOnOldHost()){ moveToNewDomain(u); return; }
   const lb=document.getElementById('logout-btn');
-  if(u){ const ov=document.getElementById('tasks-login'); if(ov) ov.remove(); if(lb) lb.style.display=''; startTasks(u); askPersist(); }
+  if(u){ const ov=document.getElementById('tasks-login'); if(ov) ov.remove(); if(lb) lb.style.display=''; startTasks(u); askPersist(); rememberUser(u); }
   else { if(lb) lb.style.display='none'; stopTasks(); showTasksLogin(); }
 });
 
@@ -3180,6 +3188,39 @@ TASKS_APP.auth().onAuthStateChanged(u=>{
 // או בניקוי אוטומטי של דפדפנים שמוחקים אתרים שלא ביקרו בהם כשבוע. כשזה קורה
 // גם ההתחברות נמחקת, והמשתמש חוזר למסך שנראה לו כמו הרשמה מחדש.
 // הבקשה מופנית פעם אחת בלבד לכל מכשיר. דפדפן שלא תומך פשוט מדלג.
+// ── זוכרים מי היה מחובר ──
+// כשהחיבור נעלם (מחיקת אחסון, ניקוי של הדפדפן, החלפת מכשיר) המשתמש מגיע
+// למסך שנראה לו כמו הרשמה מאפס - וחלק פשוט לא חוזרים. אם אנחנו יודעים מי הוא
+// היה, המסך אומר "ברוך שובך" ומציע חשבון אחד להמשיך איתו.
+function rememberUser(u){
+  try{
+    // רק חשבון Google אמיתי. לאורח אין אימייל, ולחשבונות טוקן יש מסלול חזרה משלהם.
+    const e=String((u&&u.email)||'').trim(); if(!e) return;
+    const n=String(u.displayName||'').trim();
+    localStorage.setItem('tk_last_user', JSON.stringify({n:n, e:e}));
+  }catch(x){}
+}
+function lastUser(){
+  try{ const v=JSON.parse(localStorage.getItem('tk_last_user')||'null'); return (v&&(v.n||v.e))?v:null; }catch(x){ return null; }
+}
+function forgetUser(){ try{ localStorage.removeItem('tk_last_user'); }catch(x){} }
+// מסך חזרה: שם פרטי, בלי טופס הרשמה. "לא אני" מחזיר את המסך הרגיל.
+function renderWelcomeBack(){
+  const v=lastUser(); if(!v) return;
+  const box=document.getElementById('login-welcome'); if(!box) return;
+  const first=(v.n||v.e).split(/[\s@]/)[0];
+  box.innerHTML='<div style="font-size:17px;font-weight:700;color:#1E1B4B">ברוך שובך, '+escA(first)+'</div>'
+    +'<div style="font-size:13px;color:#5B5B76;margin-top:2px">המשימות שלך מחכות. התחבר שוב כדי להמשיך.</div>';
+  box.style.display='block';
+  const g=document.getElementById('guest-wrap'); if(g) g.style.display='none';
+  const no=document.getElementById('login-notme'); if(no) no.style.display='block';
+}
+function notMe(){
+  forgetUser();
+  const box=document.getElementById('login-welcome'); if(box) box.style.display='none';
+  const g=document.getElementById('guest-wrap'); if(g) g.style.display='';
+  const no=document.getElementById('login-notme'); if(no) no.style.display='none';
+}
 let persistAsked=false;
 async function askPersist(){
   if(persistAsked) return; persistAsked=true;
@@ -3803,7 +3844,7 @@ updateGcalStatus();
 setTimeout(()=>installHint(),2500);
 try{ if(isStandalone()) document.getElementById('inst-btn').style.display='none'; }catch(e){}
 // עדכון אוטומטי: כשחוזרים לאפליקציה (גם מהמסך הבית) ויש גרסה חדשה באתר - נטענת לבד. לא באמצע הקלטה/עריכה/הקלדה
-const APP_VERSION='2026-12-29b';
+const APP_VERSION='2026-12-29c';
 async function checkAppUpdate(beforePanel){
   try{
     const t=await fetch(APP_BASE+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
