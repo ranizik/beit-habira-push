@@ -54,6 +54,10 @@ const CASES = [
   { lang: 'fr', text: 'appeler le fournisseur demain matin', want: { date: '2026-12-20', time: '08:00' } },
   { lang: 'es', text: 'llamar al proveedor mañana por la tarde', want: { date: '2026-12-20', time: '16:00' } },
   { lang: 'es', text: 'llamar al proveedor mañana por la noche', want: { date: '2026-12-20', time: '19:00' } },
+  // שעה שנאמרת בדיבור: "שתיים אפס שמונה" - ההכתבה מחזירה בדיוק את זה
+  { lang: 'he', text: 'לקנות לסוזי מחר בשעה שתיים אפס שמונה', want: { date: '2026-12-20', time: '14:08', title: 'לקנות לסוזי' } },
+  { lang: 'he', text: 'פגישה מחר בשעה שלוש אפס חמש', want: { date: '2026-12-20', time: '15:05', title: 'פגישה' } },
+  { lang: 'he', text: 'פגישה מחר בשעה שלוש 05', want: { date: '2026-12-20', time: '15:05', title: 'פגישה' } },
 ];
 
 function run() {
